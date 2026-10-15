@@ -416,12 +416,14 @@ export function listStagesInMuseumInDatabase(
   museumId: string,
   trashed = false,
   id?: string,
+  publicOnly = false,
 ): Stage[] {
   return database
     .prepare(
       `${stageSql}
     WHERE stages.museum_id=? AND stages.trashed_at IS ${trashed ? "NOT " : ""}NULL
-      AND (? IS NULL OR stages.id=?) ORDER BY ${trashed ? "stages.trashed_at DESC" : "stages.created_at"}`,
+      AND (? IS NULL OR stages.id=?) ${publicOnly ? `AND ${publicStagePredicate}` : ""}
+      ORDER BY ${trashed ? "stages.trashed_at DESC" : "stages.created_at"}`,
     )
     .all(museumId, id ?? null, id ?? null)
     .map(readStageRow)
@@ -521,11 +523,13 @@ export function listMemorySummariesInMuseumInDatabase(
   museumId: string,
   trashed = false,
   query = "",
+  publicOnly = false,
 ): MemorySummary[] {
   return database
     .prepare(
       `${summarySql}
     WHERE memories.museum_id=? AND memories.trashed_at IS ${trashed ? "NOT " : ""}NULL
+      ${publicOnly ? `AND ${publicMemoryPredicate}` : ""}
       AND (memories.title LIKE ? OR memories.story LIKE ?)
     GROUP BY memories.id ORDER BY memories.created_at DESC`,
     )

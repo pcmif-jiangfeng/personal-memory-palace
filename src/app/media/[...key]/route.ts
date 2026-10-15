@@ -9,6 +9,7 @@ import {
   isPhotoMediaAvailable,
 } from "@/data/photo-access";
 import { isSharedImageAccessible, shareAccessCookieName } from "@/data/share-repository";
+import { canReadMuseumVisitImageInDatabase } from "@/data/museum-visit";
 import {
   readOrCreateImagePreview,
   resolveImagePreviewPath,
@@ -39,7 +40,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ key:
             (await cookies()).get(shareAccessCookieName(token))?.value,
           )
         : false;
-    if (!sharedImage) {
+    const museumToken = new URL(request.url).searchParams.get("museumShare");
+    const museumImage = museumToken
+      ? canReadMuseumVisitImageInDatabase(getDatabase(), museumToken, key)
+      : false;
+    if (!sharedImage && !museumImage) {
       return new NextResponse(null, { status: 404 });
     }
   }

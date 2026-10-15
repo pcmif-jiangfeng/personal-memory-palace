@@ -5,19 +5,24 @@ import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
 import { PhotoViewer } from "@/components/photo-viewer";
 import { MemoryAttribution } from "@/components/memory-attribution";
+import { museumVisitPath, museumVisitImageUrl } from "@/domain/museum-visit";
 
 export function MemoryExhibition({
   memory,
   visitor = false,
   shareToken,
+  museumShareToken,
 }: {
   memory: MemoryDetails;
   visitor?: boolean;
   shareToken?: string;
+  museumShareToken?: string;
 }) {
   const imagePath = memory.coverKey ? imageStorage.resolve(memory.coverKey).publicPath : null;
   const accessibleImagePath = (path: string) =>
-    shareToken ? `${path}?share=${encodeURIComponent(shareToken)}` : path;
+    shareToken
+      ? `${path}?share=${encodeURIComponent(shareToken)}`
+      : museumVisitImageUrl(path, museumShareToken);
   const viewerImages = memory.images.map((image) => ({
     id: image.id,
     src: accessibleImagePath(imageStorage.resolve(image.storageKey).publicPath),
@@ -100,7 +105,7 @@ export function MemoryExhibition({
           )}
         </div>
       </section>
-      {!visitor && memory.relatedMemories.length ? (
+      {(!visitor || museumShareToken) && memory.relatedMemories.length ? (
         <section className="exhibition-section">
           <div className="section-shell">
             <div className="exhibition-section-heading">
@@ -109,7 +114,7 @@ export function MemoryExhibition({
             </div>
             <div className="memory-grid related-memory-grid">
               {memory.relatedMemories.map((related) => (
-                <MemoryCard key={related.id} memory={related} />
+                <MemoryCard key={related.id} memory={related} museumShareToken={museumShareToken} />
               ))}
             </div>
           </div>
@@ -118,8 +123,14 @@ export function MemoryExhibition({
       <footer className="exhibition-stage-hall">
         <div className="section-shell">
           <p>{copy.exhibition.stage}</p>
-          {!visitor && memory.stageId ? (
-            <Link href={`/stages/${memory.stageId}`}>
+          {(!visitor || museumShareToken) && memory.stageId ? (
+            <Link
+              href={
+                museumShareToken
+                  ? museumVisitPath(museumShareToken, "stages", memory.stageId)
+                  : `/stages/${memory.stageId}`
+              }
+            >
               {memory.stageTitle} <span>→</span>
             </Link>
           ) : (

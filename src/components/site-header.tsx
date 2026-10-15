@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { isNavigationItemActive } from "@/components/site-navigation";
-import { publicSiteUrl } from "@/domain/share-links";
+import { museumVisitPath, museumVisitTokenFromPath } from "@/domain/museum-visit";
+import { MuseumShareButton } from "@/components/museum-share-button";
 import { copy } from "@/i18n/zh-CN";
 import { MuseumSwitcher } from "@/components/museum-switcher";
 import { currentSwitcherMuseum, type SwitcherMuseum } from "@/domain/museum-switcher";
@@ -34,40 +34,47 @@ export function SiteHeader({
 }) {
   const pathname = usePathname();
   const queryMuseumId = useSearchParams().get("museumId");
-  const museumId = pathname.startsWith("/account")
-    ? (currentSwitcherMuseum(museums, pathname, queryMuseumId)?.id ?? null)
-    : queryMuseumId;
+  const selectedMuseum = currentSwitcherMuseum(museums, pathname, queryMuseumId);
+  const museumId = selectedMuseum?.id ?? null;
+  const visitToken = museumVisitTokenFromPath(pathname);
+  const visitor = pathname.startsWith("/visit/") || pathname.startsWith("/share/");
   const member = museums.length > 0;
-  const navigationItems = member || owner ? ownerNavigationItems : visitorNavigationItems;
+  const navigationItems = visitToken
+    ? [
+        { href: museumVisitPath(visitToken), label: copy.nav.gallery, marker: "◇" },
+        { href: `${museumVisitPath(visitToken)}#stage-shelf`, label: copy.nav.stages, marker: "Ⅱ" },
+        {
+          href: `${museumVisitPath(visitToken)}#visit-search`,
+          label: copy.nav.search,
+          marker: "⌕",
+        },
+      ]
+    : !visitor && (member || owner)
+      ? ownerNavigationItems
+      : visitorNavigationItems;
   const scopedHref = (href: string) =>
-    member && museumId ? `${href}?museumId=${encodeURIComponent(museumId)}` : href;
-  const [shareMessage, setShareMessage] = useState("");
-  const [manualCopy, setManualCopy] = useState(false);
-
-  async function shareSite() {
-    try {
-      await navigator.clipboard.writeText(publicSiteUrl);
-      setManualCopy(false);
-      setShareMessage("网站链接已复制，可以直接发送给访客。");
-    } catch {
-      setManualCopy(true);
-      setShareMessage("自动复制失败，请手动复制下面的网址。");
-    }
-  }
+    !visitor && member && museumId ? `${href}?museumId=${encodeURIComponent(museumId)}` : href;
 
   return (
     <header className="site-header">
-      <Link className="brand" href={scopedHref("/")}>
+      <Link
+        className="brand"
+        href={
+          visitToken ? museumVisitPath(visitToken) : visitor ? "/account/login" : scopedHref("/")
+        }
+      >
         {copy.brand}
       </Link>
-      {museums.length > 1 ? <MuseumSwitcher museums={museums} selectedMuseumId={museumId} /> : null}
+      {!visitor && museums.length > 1 ? (
+        <MuseumSwitcher museums={museums} selectedMuseumId={museumId} />
+      ) : null}
       <nav aria-label={copy.common.mainNavigation}>
-        <button className="site-share-button" type="button" onClick={() => void shareSite()}>
-          <span className="site-nav-marker" aria-hidden="true">
-            ↗
-          </span>
-          <span>分享网站</span>
-        </button>
+        <MuseumShareButton
+          key={visitToken ?? museumId ?? "none"}
+          museumId={visitor ? null : museumId}
+          canManage={!visitor && selectedMuseum?.role === "owner"}
+          visitToken={visitToken}
+        />
         {navigationItems.map((item) => {
           const active = isNavigationItemActive(pathname, item.href);
           return (
@@ -85,20 +92,7 @@ export function SiteHeader({
           );
         })}
       </nav>
-      {user ? <AccountMenu user={user} museumId={museumId} /> : null}
-      {shareMessage ? (
-        <div className="site-share-feedback" role="status">
-          <span>{shareMessage}</span>
-          {manualCopy ? (
-            <input
-              aria-label="网站网址"
-              readOnly
-              value={publicSiteUrl}
-              onFocus={(event) => event.currentTarget.select()}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      {!visitor && user ? <AccountMenu user={user} museumId={museumId} /> : null}
     </header>
   );
 }

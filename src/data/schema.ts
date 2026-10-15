@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS museums (
   name TEXT NOT NULL CHECK (length(trim(name)) > 0),
   slug TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(slug)) > 0),
   description TEXT NOT NULL DEFAULT '',
+  visit_token TEXT,
   cover_photo_id TEXT REFERENCES uploaded_photos(id) ON DELETE SET NULL,
   version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_at TEXT NOT NULL,

@@ -6,10 +6,17 @@ import { useRouter } from "next/navigation";
 import { recallMemory } from "@/client/memory-api";
 import { memoryMuseumUrl } from "@/client/memory-museum-url";
 import { copy } from "@/i18n/zh-CN";
+import { museumVisitPath } from "@/domain/museum-visit";
 
 type RecallStatus = "idle" | "spinning" | "empty" | "error";
 
-export function TimeGear({ owner = true }: { owner?: boolean }) {
+export function TimeGear({
+  owner = true,
+  museumVisit,
+}: {
+  owner?: boolean;
+  museumVisit?: { token: string; memoryIds: string[] };
+}) {
   const router = useRouter();
   const feedbackId = useId();
   const requestInFlight = useRef(false);
@@ -25,9 +32,26 @@ export function TimeGear({ owner = true }: { owner?: boolean }) {
       const ritualDelay = reduceMotion
         ? Promise.resolve()
         : new Promise<void>((resolve) => window.setTimeout(resolve, 650));
-      const [memory] = await Promise.all([recallMemory(), ritualDelay]);
+      const [memory] = await Promise.all([
+        museumVisit
+          ? Promise.resolve(
+              museumVisit.memoryIds.length
+                ? {
+                    id: museumVisit.memoryIds[
+                      Math.floor(Math.random() * museumVisit.memoryIds.length)
+                    ],
+                  }
+                : null,
+            )
+          : recallMemory(),
+        ritualDelay,
+      ]);
       if (memory?.id) {
-        router.push(memoryMuseumUrl(`/memories/${encodeURIComponent(memory.id)}`));
+        router.push(
+          museumVisit
+            ? museumVisitPath(museumVisit.token, "memories", memory.id)
+            : memoryMuseumUrl(`/memories/${encodeURIComponent(memory.id)}`),
+        );
         return;
       }
       setStatus("empty");

@@ -4,17 +4,20 @@ import type { StageShelfItem } from "@/domain/models";
 import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
 import { imageVariantUrl } from "@/components/image-variant-url";
+import { museumVisitPath, museumVisitImageUrl } from "@/domain/museum-visit";
 
 export function StageCard({
   stage,
   index,
   owner = true,
   museumId,
+  museumShareToken,
 }: {
   stage: StageShelfItem;
   index: number;
   owner?: boolean;
   museumId?: string;
+  museumShareToken?: string;
 }) {
   const coverKey = stage.coverKey ?? stage.previewImageKeys[0] ?? null;
   const coverPath = coverKey ? imageStorage.resolve(coverKey).publicPath : null;
@@ -24,7 +27,9 @@ export function StageCard({
         {stage.previewImageKeys.map((key, previewIndex) => (
           <div className={`stage-preview stage-preview-${previewIndex + 1}`} key={key}>
             <img
-              src={imageVariantUrl(imageStorage.resolve(key).publicPath)}
+              src={imageVariantUrl(
+                museumVisitImageUrl(imageStorage.resolve(key).publicPath, museumShareToken),
+              )}
               alt=""
               loading="lazy"
             />
@@ -34,12 +39,16 @@ export function StageCard({
       <div className="stage-book-shell">
         <Link
           className={`stage-book${coverPath ? " stage-book-with-cover" : ""}`}
-          href={`/stages/${stage.id}${museumId ? `?museumId=${encodeURIComponent(museumId)}` : ""}`}
+          href={
+            museumShareToken
+              ? museumVisitPath(museumShareToken, "stages", stage.id)
+              : `/stages/${stage.id}${museumId ? `?museumId=${encodeURIComponent(museumId)}` : ""}`
+          }
         >
           {coverPath ? (
             <img
               className="stage-book-cover"
-              src={imageVariantUrl(coverPath)}
+              src={imageVariantUrl(museumVisitImageUrl(coverPath, museumShareToken))}
               alt=""
               loading="lazy"
             />

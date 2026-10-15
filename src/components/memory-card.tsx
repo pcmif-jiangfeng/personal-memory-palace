@@ -3,18 +3,35 @@ import type { MemorySummary } from "@/domain/models";
 import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
 import { imageVariantUrl } from "@/components/image-variant-url";
+import { museumVisitPath, museumVisitImageUrl } from "@/domain/museum-visit";
 
-export function MemoryCard({ memory, museumId }: { memory: MemorySummary; museumId?: string }) {
+export function MemoryCard({
+  memory,
+  museumId,
+  museumShareToken,
+}: {
+  memory: MemorySummary;
+  museumId?: string;
+  museumShareToken?: string;
+}) {
   const imagePath = memory.coverKey ? imageStorage.resolve(memory.coverKey).publicPath : null;
 
   return (
     <Link
       className="memory-card"
-      href={`/memories/${memory.id}${museumId ? `?museumId=${encodeURIComponent(museumId)}` : ""}`}
+      href={
+        museumShareToken
+          ? museumVisitPath(museumShareToken, "memories", memory.id)
+          : `/memories/${memory.id}${museumId ? `?museumId=${encodeURIComponent(museumId)}` : ""}`
+      }
     >
       <div className="memory-card-image">
         {imagePath ? (
-          <img src={imageVariantUrl(imagePath)} alt="" loading="lazy" />
+          <img
+            src={imageVariantUrl(museumVisitImageUrl(imagePath, museumShareToken))}
+            alt=""
+            loading="lazy"
+          />
         ) : (
           <span>Memory</span>
         )}
