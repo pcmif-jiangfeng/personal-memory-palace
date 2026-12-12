@@ -337,10 +337,6 @@ export function searchActiveMemories(query: string, publicOnly = false): MemoryS
   return rows.map(mapMemory);
 }
 
-export function findRandomActiveMemory(publicOnly = false): MemorySummary | null {
-  return findRandomActiveMemoryInDatabase(getDatabase(), publicOnly);
-}
-
 export function findRandomActiveMemoryInDatabase(
   database: ReturnType<typeof getDatabase>,
   publicOnly = false,
@@ -518,25 +514,82 @@ export function listLaterNotesInDatabase(database: ReturnType<typeof getDatabase
     }));
 }
 
+export function listMemoryChoices(database: ReturnType<typeof getDatabase>, museumId: string) {
+  return database
+    .prepare(
+      "SELECT id,title FROM memories WHERE museum_id=? AND trashed_at IS NULL ORDER BY created_at DESC,id DESC",
+    )
+    .all(museumId)
+    .map((row) => ({ id: readString(row, "id"), title: readString(row, "title") }));
+}
+
+export function recallInMuseum(database: ReturnType<typeof getDatabase>, museumId: string) {
+  const row = database
+    .prepare(
+      `${summarySql}
+    WHERE memories.id = (
+      SELECT id FROM memories WHERE museum_id=? AND trashed_at IS NULL ORDER BY random() LIMIT 1
+    ) GROUP BY memories.id`,
+    )
+    .get(museumId);
+  return row ? mapMemory(readMemorySummaryRow(row)) : null;
+}
+
+export function galleryOverview(database: ReturnType<typeof getDatabase>, museumId: string) {
+  const rows = database
+    .prepare(
+      `SELECT m.id,m.title,m.stage_id,p.optimized_storage_key AS cover
+    FROM memories m LEFT JOIN memory_images i ON i.memory_id=m.id AND i.museum_id=m.museum_id AND i.is_cover=1
+    LEFT JOIN uploaded_photos p ON p.optimized_storage_key=i.storage_key AND p.museum_id=m.museum_id AND p.trashed_at IS NULL
+    WHERE m.museum_id=? AND m.trashed_at IS NULL ORDER BY m.created_at DESC,m.id DESC`,
+    )
+    .iterate(museumId);
+  const stages = listStagesInMuseumInDatabase(database, museumId).map((stage) => ({
+    ...stage,
+    memoryCount: 0,
+    previewImageKeys: [] as string[],
+  }));
+  const byId = new Map(stages.map((stage) => [stage.id, stage]));
+  let featured: { id: string; title: string; coverKey: string } | null = null;
+  for (const row of rows) {
+    const coverKey = readNullableString(row, "cover");
+    if (!featured && coverKey)
+      featured = { id: readString(row, "id"), title: readString(row, "title"), coverKey };
+    const stage = typeof row.stage_id === "string" ? byId.get(row.stage_id) : undefined;
+    if (!stage) continue;
+    stage.memoryCount++;
+    if (coverKey && stage.previewImageKeys.length < 3) stage.previewImageKeys.push(coverKey);
+  }
+  return { stages, featured };
+}
+
 export function listMemorySummariesInMuseumInDatabase(
   database: ReturnType<typeof getDatabase>,
   museumId: string,
   trashed = false,
   query = "",
-  publicOnly = false,
+  options: { stageId?: string; offset?: number; publicOnly?: boolean } = {},
 ): MemorySummary[] {
+  const params: (string | number)[] = [museumId];
+  if (query) params.push(`%${query}%`, `%${query}%`);
+  if (options.stageId) params.push(options.stageId);
+  if (options.offset !== undefined) params.push(galleryPageSize + 1, options.offset);
   return database
     .prepare(
       `${summarySql}
     WHERE memories.museum_id=? AND memories.trashed_at IS ${trashed ? "NOT " : ""}NULL
-      ${publicOnly ? `AND ${publicMemoryPredicate}` : ""}
-      AND (memories.title LIKE ? OR memories.story LIKE ?)
-    GROUP BY memories.id ORDER BY memories.created_at DESC`,
+      ${options.publicOnly ? `AND ${publicMemoryPredicate}` : ""}
+      ${query ? "AND (memories.title LIKE ? OR memories.story LIKE ?)" : ""}
+      ${options.stageId ? "AND memories.stage_id=?" : ""}
+    GROUP BY memories.id ORDER BY memories.created_at DESC, memories.id DESC
+    ${options.offset !== undefined ? "LIMIT ? OFFSET ?" : ""}`,
     )
-    .all(museumId, `%${query}%`, `%${query}%`)
+    .all(...params)
     .map(readMemorySummaryRow)
     .map(mapMemory);
 }
+
+export const galleryPageSize = 24;
 
 export function listMemoriesByStage(stageId: string, publicOnly = false): MemorySummary[] {
   const rows = getDatabase()

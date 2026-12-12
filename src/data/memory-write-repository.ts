@@ -149,9 +149,11 @@ export function createMemoryInDatabase(
     });
     const insertRelation = database.prepare(`INSERT INTO memory_relations
       (memory_id, related_memory_id, museum_id, created_at) VALUES (?, ?, ?, ?)`);
-    relatedIds.forEach((relatedId) =>
-      insertRelation.run(...[id, relatedId].sort(), scope?.museumId ?? null, now),
-    );
+    const bumpPeer = database.prepare("UPDATE memories SET version=version+1 WHERE id=?");
+    for (const relatedId of relatedIds) {
+      insertRelation.run(...[id, relatedId].sort(), scope?.museumId ?? null, now);
+      bumpPeer.run(relatedId);
+    }
     database
       .prepare(
         `UPDATE uploaded_photos

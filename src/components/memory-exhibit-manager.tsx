@@ -26,6 +26,9 @@ export type { ExhibitPhotoView } from "@/components/use-exhibit-editor";
 export function MemoryExhibitManager({
   memoryId,
   initialVersion,
+  versionRef,
+  savedVersion,
+  onSaved,
   exhibits: incomingExhibits,
   libraryPhotos,
   initialNextCursor,
@@ -34,6 +37,9 @@ export function MemoryExhibitManager({
 }: {
   memoryId: string;
   initialVersion: number;
+  versionRef: React.RefObject<number>;
+  savedVersion: number;
+  onSaved: (version: number) => void;
   museumId: string;
   exhibits: ExhibitPhotoView[];
   libraryPhotos: WorkspacePhotoView[];
@@ -43,10 +49,8 @@ export function MemoryExhibitManager({
   const router = useRouter();
   const { startUpload } = useUploadTasks();
   const inputRef = useRef<HTMLInputElement>(null);
-  const versionRef = useRef(initialVersion);
   const mutationQueue = useRef<Promise<unknown>>(Promise.resolve());
   const pendingCount = useRef(0);
-  const [savedVersion, setSavedVersion] = useState(initialVersion);
   const [snapshot, setSnapshot] = useState({ version: initialVersion, exhibits: incomingExhibits });
   // Only adopt the snapshot produced by our own acknowledged save, never silently rebase a draft.
   if (snapshot.version !== savedVersion && initialVersion === savedVersion) {
@@ -92,8 +96,7 @@ export function MemoryExhibitManager({
     // Uploads can finish in parallel; serialize only their relation writes, not the uploads.
     const pending = mutationQueue.current.then(async () => {
       const version = await request(versionRef.current);
-      versionRef.current = version;
-      setSavedVersion(version);
+      onSaved(version);
       setMessage(successMessage);
       router.refresh();
     });

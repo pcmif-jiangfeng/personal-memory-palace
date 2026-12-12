@@ -107,19 +107,6 @@ export function configureShareInDatabase(
   });
 }
 
-export function configureShare(
-  memoryId: string,
-  mode: ShareMode,
-  password?: string,
-  rotate = false,
-) {
-  return configureShareInDatabase(getDatabase(), memoryId, mode, password, rotate);
-}
-
-export function disableShare(memoryId: string) {
-  disableShareInDatabase(getDatabase(), memoryId);
-}
-
 export function disableShareInDatabase(database: DatabaseSync, memoryId: string) {
   withTransaction(database, () => {
     database

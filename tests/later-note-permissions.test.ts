@@ -43,7 +43,7 @@ test("active notes expose only safe author metadata; trash disappears from Memor
       mode: "link",
       password: "",
       rotate: false,
-    })!;
+    }).token!;
     const note = readScopedMemory(db, scopes[1], "memory").laterNotes[0];
     assert.equal(note.authorUserId, scopes[1].userId);
     assert.equal(note.authorDisplayName, "author");

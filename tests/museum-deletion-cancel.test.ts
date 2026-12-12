@@ -3,7 +3,13 @@ import test, { type TestContext } from "node:test";
 import { initializeDatabase } from "../src/data/database.ts";
 import { createUserInDatabase } from "../src/data/user-repository.ts";
 import { createMuseumInDatabase } from "../src/data/museum-repository.ts";
-import { cancelMuseumDeletionInDatabase as cancel } from "../src/data/museum-deletion.ts";
+import { cancelMuseumDeletionInDatabase } from "../src/data/museum-deletion.ts";
+const cancel = (
+  db: Parameters<typeof cancelMuseumDeletionInDatabase>[0],
+  userId: string,
+  id: string,
+  input: Parameters<typeof cancelMuseumDeletionInDatabase>[3],
+) => cancelMuseumDeletionInDatabase(db, userId, id, input, new Date("2026-10-20T00:00:00Z"));
 import {
   requireMuseumAccessInDatabase,
   requireMuseumOwnerInDatabase,

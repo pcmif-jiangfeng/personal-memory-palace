@@ -1,7 +1,7 @@
 import { MemoryEditor } from "@/components/memory-editor";
 import { PageIntro } from "@/components/page-intro";
 import { listActiveStages } from "@/data/memory-repository";
-import { listScopedMemories } from "@/data/scoped-memory";
+import { listMemoryChoices } from "@/data/memory-repository";
 import { getDatabase } from "@/data/database";
 import { memoryPageScope } from "@/memory-page-scope";
 import { listUploadedPhotosByIds } from "@/data/photo-repository";
@@ -41,7 +41,7 @@ export default async function MemoryEditorPage({
         museumId={scope.museumId}
         photos={photos}
         stages={listActiveStages(false, scope.museumId)}
-        memories={listScopedMemories(getDatabase(), scope)}
+        memories={listMemoryChoices(getDatabase(), scope.museumId)}
       />
     </section>
   );

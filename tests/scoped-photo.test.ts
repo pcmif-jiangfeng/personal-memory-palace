@@ -3,7 +3,10 @@ import test from "node:test";
 import { initializeDatabase } from "../src/data/database.ts";
 import { createUserInDatabase } from "../src/data/user-repository.ts";
 import { createMuseumInDatabase } from "../src/data/museum-repository.ts";
-import { queryWorkspacePhotoCatalogInDatabase } from "../src/data/photo-repository.ts";
+import {
+  listMatchingPhotoIdsInDatabase,
+  queryWorkspacePhotoCatalogInDatabase,
+} from "../src/data/photo-repository.ts";
 import {
   archiveScopedPhoto,
   requirePhotoAccess,
@@ -51,6 +54,42 @@ function fixture() {
     foreignMuseum: museums[1].id,
   };
 }
+test("select all matches paged results across tied timestamps, excluding trash and other museums", () => {
+  const {
+    db,
+    member: { museumId },
+  } = fixture();
+  try {
+    const insert = db.prepare(`INSERT INTO uploaded_photos
+      (id,museum_id,original_name,mime_type,optimized_storage_key,width,height,created_at,library_archived_at)
+      VALUES (?,?,'Photo','image/webp',?,1,1,?,'now')`);
+    const expected: string[] = [];
+    for (let i = 0; i < 140; i++) {
+      const id = String(i).padStart(3, "0");
+      insert.run(id, museumId, museumPhotoStorageKey(museumId), i < 70 ? "before" : "now");
+      expected.push(id);
+    }
+    db.exec("UPDATE uploaded_photos SET trashed_at='now' WHERE id='own'");
+    expected.reverse();
+    const query = { source: "library", usage: "unused", limit: 24 } as const;
+    const paged: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = queryWorkspacePhotoCatalogInDatabase(db, { ...query, cursor }, museumId);
+      paged.push(...page.items.map((item) => item.id));
+      assert.ok(paged.length <= expected.length);
+      cursor = page.nextCursor ?? undefined;
+      assert.deepEqual(
+        listMatchingPhotoIdsInDatabase(db, { ...query, cursor }, museumId),
+        expected,
+      );
+    } while (cursor);
+    assert.deepEqual(paged, expected);
+  } finally {
+    db.close();
+  }
+});
+
 test("catalog pages and Memory reference filters stay within Museum even with malformed cross references", () => {
   const { db, member, foreignMuseum } = fixture();
   try {
@@ -71,6 +110,10 @@ test("catalog pages and Memory reference filters stay within Museum even with ma
     assert.deepEqual(
       page.items.map((p) => p.id),
       ["own"],
+    );
+    assert.deepEqual(
+      listMatchingPhotoIdsInDatabase(db, { source: "library", query: "Secret" }, member.museumId),
+      [],
     );
     assert.deepEqual(page.items[0].memoryTitles, []);
     assert.equal(page.items[0].activeMemoryCount, 0);

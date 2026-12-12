@@ -217,6 +217,7 @@ export async function parseMemoryAction(request: Request) {
   const action = stringValue(input, "action", { required: true, maxLength: 30 })!;
   const versionRequired = [
     "details",
+    "relations",
     "addPhotos",
     "removePhoto",
     "reorderPhotos",
@@ -248,6 +249,7 @@ export async function parseMemoryAction(request: Request) {
   if (action === "relations") {
     return {
       action,
+      version: input.version as number,
       relatedMemoryIds: stringArray(input, "relatedMemoryIds", { max: MAX_RELATED_MEMORIES }),
     } as const;
   }

@@ -2,18 +2,17 @@ import { MemoryCard } from "@/components/memory-card";
 import { PageIntro } from "@/components/page-intro";
 import { StageCard } from "@/components/stage-card";
 import { StageCarousel } from "@/components/stage-carousel";
-import { getDataset } from "@/data/database";
+import Link from "next/link";
+import { getDatabase, getDataset } from "@/data/database";
 import {
-  listActiveMemories,
-  listActiveStages,
-  listStageShelfItems,
+  galleryOverview,
+  galleryPageSize,
+  listMemorySummariesInMuseumInDatabase,
 } from "@/data/memory-repository";
 import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
 import { TimeGear } from "@/components/time-gear";
 import { memoryPageScope } from "@/memory-page-scope";
-import { getDatabase } from "@/data/database";
-import { listScopedMemories } from "@/data/scoped-memory";
 import { unstable_rethrow, notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -21,30 +20,29 @@ export const dynamic = "force-dynamic";
 export default async function LifeGalleryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ museumId?: string }>;
+  searchParams: Promise<{ museumId?: string; page?: string }>;
 }) {
+  const params = await searchParams;
   let scope;
   try {
-    scope = await memoryPageScope((await searchParams).museumId);
+    scope = await memoryPageScope(params.museumId);
   } catch (error) {
     unstable_rethrow(error);
     notFound();
   }
-  const memories = scope ? listScopedMemories(getDatabase(), scope) : listActiveMemories(true);
-  const stages = scope
-    ? listActiveStages(false, scope.museumId).map((stage) => {
-        const stageMemories = memories.filter((memory) => memory.stageId === stage.id);
-        return {
-          ...stage,
-          memoryCount: stageMemories.length,
-          previewImageKeys: stageMemories
-            .map((memory) => memory.coverKey)
-            .filter((key): key is string => Boolean(key))
-            .slice(0, 3),
-        };
-      })
-    : listStageShelfItems(true);
-  const featured = memories.find((memory) => memory.coverKey) ?? null;
+  const requested = Number(params.page);
+  const page =
+    Number.isSafeInteger(requested * galleryPageSize) &&
+    Number.isInteger(requested) &&
+    requested > 0
+      ? requested
+      : 1;
+  const { stages, featured } = galleryOverview(getDatabase(), scope.museumId);
+  const memories = listMemorySummariesInMuseumInDatabase(getDatabase(), scope.museumId, false, "", {
+    offset: (page - 1) * galleryPageSize,
+  });
+  const pageUrl = (number: number) =>
+    `/?museumId=${encodeURIComponent(scope.museumId)}&page=${number}#collection`;
 
   return (
     <>
@@ -83,7 +81,7 @@ export default async function LifeGalleryPage({
           <h2>{copy.recall.title}</h2>
           <p>{copy.recall.description}</p>
         </div>
-        <TimeGear owner={Boolean(scope)} />
+        <TimeGear museumId={scope.museumId} />
       </section>
       <section className="stage-gallery section-shell" id="stage-shelf">
         <header className="section-heading">
@@ -105,7 +103,7 @@ export default async function LifeGalleryPage({
           ))}
         </StageCarousel>
       </section>
-      <section className="section-shell collection-section">
+      <section id="collection" className="section-shell collection-section">
         <header className="section-heading">
           <div>
             <p>{copy.gallery.memoriesKicker}</p>
@@ -114,10 +112,24 @@ export default async function LifeGalleryPage({
           <p>{copy.gallery.memoriesIntro}</p>
         </header>
         <div className="memory-grid">
-          {memories.map((memory) => (
+          {memories.slice(0, galleryPageSize).map((memory) => (
             <MemoryCard key={memory.id} memory={memory} museumId={scope?.museumId} />
           ))}
         </div>
+        {(page > 1 || memories.length > galleryPageSize) && (
+          <nav aria-label="记忆翻页" className="section-heading">
+            {page > 1 && (
+              <Link className="text-link" href={pageUrl(page - 1)}>
+                上一页
+              </Link>
+            )}
+            {memories.length > galleryPageSize && (
+              <Link className="text-link" href={pageUrl(page + 1)}>
+                下一页
+              </Link>
+            )}
+          </nav>
+        )}
       </section>
     </>
   );

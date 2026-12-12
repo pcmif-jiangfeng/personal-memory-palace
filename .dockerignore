@@ -1,7 +1,12 @@
 node_modules
 .next
-data/*.sqlite*
-data/images
+data
+backups
+staging
+restore-tests
+config/app.env
+**/app.env
+**/*.sqlite*
 .git
 .env
 .env.*

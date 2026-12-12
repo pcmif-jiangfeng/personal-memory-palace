@@ -32,6 +32,34 @@ export async function verifySharedDeletion({
     db.prepare(
       "INSERT INTO memories(id,museum_id,title,story,created_at,updated_at,created_by_user_id) VALUES (?,?,'Deletion title','Private story','now','now',?)",
     ).run(memoryId, museumId, memberUser.id);
+    // Check navigation in a shared palace where the member also has a personal default.
+    db.prepare(
+      "INSERT INTO stages(id,museum_id,title,created_at,updated_at) VALUES ('gallery-stage',?,'Gallery chapter','now','now')",
+    ).run(museumId);
+    db.prepare("UPDATE memories SET stage_id='gallery-stage' WHERE id=?").run(memoryId);
+    const add = db.prepare(
+      "INSERT INTO memories(id,museum_id,title,story,created_at,updated_at) VALUES (?,?,'Gallery entry','Story','then','then')",
+    );
+    for (let i = 0; i < 24; i++) add.run("gallery-entry-" + i, museumId);
+    const gallery = await member.newPage();
+    gallery.on("pageerror", (error) => errors.push(error.message));
+    await gallery.goto(`${origin}/?museumId=${museumId}`, { waitUntil: "networkidle" });
+    assert.equal(await gallery.locator("#collection .memory-card").count(), 24);
+    await gallery.getByRole("link", { name: "下一页", exact: true }).click();
+    await gallery
+      .locator("#collection .memory-card")
+      .filter({ hasText: "Deletion title" })
+      .waitFor();
+    assert.equal(await gallery.locator("#collection .memory-card").count(), 1);
+    await gallery.locator("#collection .memory-card").click();
+    await gallery
+      .getByRole("link", { name: /Gallery chapter/ })
+      .first()
+      .click();
+    await gallery.waitForURL(`${origin}/stages/gallery-stage?museumId=${museumId}`);
+    await gallery.locator(".stage-memory-grid .memory-card").waitFor();
+    assert.equal(await gallery.locator(".stage-memory-grid .memory-card").count(), 1);
+    await gallery.close();
     const share = await owner.request.post(`${origin}/api/shares?museumId=${museumId}`, {
       headers: { Origin: origin },
       data: { memoryId, enabled: true, mode: "link" },

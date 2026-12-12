@@ -12,13 +12,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const scope = await memoryRequestScope(request);
     const { id } = await params;
-    const version = manageScopedLaterNote(
+    const saved = manageScopedLaterNote(
       getDatabase(),
       scope,
       id,
       await parseLaterNoteAction(request),
     );
-    return NextResponse.json({ ok: true, version }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ ok: true, ...saved }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return apiErrorResponse(error, "manage-later-note");
   }

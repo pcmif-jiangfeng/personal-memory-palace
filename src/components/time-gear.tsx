@@ -11,12 +11,15 @@ import { museumVisitPath } from "@/domain/museum-visit";
 type RecallStatus = "idle" | "spinning" | "empty" | "error";
 
 export function TimeGear({
-  owner = true,
+  museumId,
   museumVisit,
-}: {
-  owner?: boolean;
-  museumVisit?: { token: string; memoryIds: string[] };
-}) {
+}:
+  | { museumId: string; museumVisit?: never; owner?: true }
+  | {
+      museumId?: never;
+      owner: false;
+      museumVisit: { token: string; memoryIds: string[] };
+    }) {
   const router = useRouter();
   const feedbackId = useId();
   const requestInFlight = useRef(false);
@@ -50,7 +53,7 @@ export function TimeGear({
         router.push(
           museumVisit
             ? museumVisitPath(museumVisit.token, "memories", memory.id)
-            : memoryMuseumUrl(`/memories/${encodeURIComponent(memory.id)}`),
+            : memoryMuseumUrl(`/memories/${encodeURIComponent(memory.id)}`, museumId),
         );
         return;
       }
@@ -80,7 +83,9 @@ export function TimeGear({
         <div id={feedbackId} className="time-gear-feedback" role="status">
           <strong>{copy.recall.emptyTitle}</strong>
           <p>{copy.recall.emptyDescription}</p>
-          {owner ? <Link href="/memories/new">{copy.recall.createFirst}</Link> : null}
+          {!museumVisit && (
+            <Link href={memoryMuseumUrl("/memories/new", museumId)}>{copy.recall.createFirst}</Link>
+          )}
         </div>
       ) : null}
       {status === "error" ? (

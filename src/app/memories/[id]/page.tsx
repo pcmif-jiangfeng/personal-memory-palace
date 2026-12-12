@@ -7,11 +7,11 @@ import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
 import { MemoryManagement } from "@/components/memory-management";
 import { listScopedTrashedLaterNotes } from "@/data/scoped-later-note";
-import { ShareManager } from "@/components/share-manager";
 import { memoryPageScope } from "@/memory-page-scope";
 import { requireMemoryAccessInDatabase } from "@/data/memory-access";
 import { getDatabase } from "@/data/database";
-import { listScopedMemories } from "@/data/scoped-memory";
+import { listMemoryChoices } from "@/data/memory-repository";
+import { memoryMuseumUrl } from "@/client/memory-museum-url";
 import { PhotoViewer } from "@/components/photo-viewer";
 import { MemoryExhibition } from "@/components/memory-exhibition";
 import { MemoryAttribution } from "@/components/memory-attribution";
@@ -162,7 +162,7 @@ export default async function MemoryExhibitionPage({
         <div className="section-shell">
           <p>{copy.exhibition.stage}</p>
           {memory.stageId ? (
-            <Link href={`/stages/${memory.stageId}`}>
+            <Link href={memoryMuseumUrl(`/stages/${memory.stageId}`, scope!.museumId)}>
               {memory.stageTitle} <span>→</span>
             </Link>
           ) : (
@@ -172,20 +172,18 @@ export default async function MemoryExhibitionPage({
       </footer>
       <section className="section-shell exhibition-management">
         <MemoryManagement
+          key={memory.id}
           memory={memory}
           museumId={scope!.museumId}
           canManagePublication={scope?.role === "owner"}
           currentUserId={scope!.userId}
           trashedNotes={listScopedTrashedLaterNotes(getDatabase(), scope!, memory.id)}
-          candidates={listScopedMemories(getDatabase(), scope!)}
+          candidates={listMemoryChoices(getDatabase(), scope!.museumId)}
           stages={stages}
           exhibits={exhibits}
           libraryPhotos={libraryPhotos}
           libraryNextCursor={libraryPage.nextCursor}
         />
-        {scope?.role === "owner" ? (
-          <ShareManager memoryId={memory.id} museumId={scope.museumId} />
-        ) : null}
       </section>
     </article>
   );

@@ -62,7 +62,7 @@ test("trash is excluded from catalogs, Memory images and shared media; restorati
       mode: "link",
       password: "",
       rotate: false,
-    })!;
+    }).token!;
     assert.equal(readScopedMemory(db, scopes[1], "memory").images.length, 1);
     manageScopedPhotoTrash(db, scopes[1], "photo", "trash");
     assert.equal(

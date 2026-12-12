@@ -1,10 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { requestJson } from "@/client/http-client";
+import { readParentMemoryVersion } from "@/client/memory-api";
 import { copy } from "@/i18n/zh-CN";
 
-export function ShareManager({ memoryId, museumId }: { memoryId: string; museumId: string }) {
+export function ShareManager({
+  memoryId,
+  museumId,
+  onSaved,
+}: {
+  memoryId: string;
+  museumId: string;
+  onSaved: (version: number) => void;
+}) {
+  const router = useRouter();
   const [url, setUrl] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -13,7 +24,7 @@ export function ShareManager({ memoryId, museumId }: { memoryId: string; museumI
     if (busy) return;
     setBusy(true);
     try {
-      const path = await requestJson(
+      const { path, memoryVersion } = await requestJson(
         `/api/shares?museumId=${encodeURIComponent(museumId)}`,
         {
           method: "POST",
@@ -23,17 +34,21 @@ export function ShareManager({ memoryId, museumId }: { memoryId: string; museumI
         (payload) => {
           if (!payload || typeof payload !== "object")
             throw new TypeError("Invalid share response");
-          if (!enabled && "ok" in payload && payload.ok === true) return "";
+          const memoryVersion = readParentMemoryVersion(payload);
+          if (!enabled && "ok" in payload && payload.ok === true)
+            return { path: "", memoryVersion };
           if (
             enabled &&
             "url" in payload &&
             typeof payload.url === "string" &&
             /^\/share\/[A-Za-z0-9_-]+$/.test(payload.url)
           )
-            return payload.url;
+            return { path: payload.url, memoryVersion };
           throw new TypeError("Invalid share response");
         },
       );
+      onSaved(memoryVersion);
+      router.refresh();
       if (!enabled) {
         setUrl("");
         setMessage("分享已关闭，旧链接立即失效。");

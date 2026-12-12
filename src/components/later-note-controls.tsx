@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ClientApiError, requestJson } from "@/client/http-client";
 import { memoryMuseumUrl } from "@/client/memory-museum-url";
+import { readParentMemoryVersion } from "@/client/memory-api";
 import type { LaterNote } from "@/domain/models";
 import { LATER_NOTE_MAX_LENGTH } from "@/domain/rules";
 
@@ -12,11 +13,13 @@ export function LaterNoteControls({
   museumId,
   isAuthor,
   isOwner,
+  onSaved,
 }: {
   note: LaterNote;
   museumId: string;
   isAuthor: boolean;
   isOwner: boolean;
+  onSaved: (version: number) => void;
 }) {
   const router = useRouter();
   const [content, setContent] = useState(note.content);
@@ -64,10 +67,14 @@ export function LaterNoteControls({
                 payload.version < 1)
           )
             throw new TypeError("Invalid Note response");
-          return payload.version as number | null;
+          return {
+            version: payload.version as number | null,
+            memoryVersion: readParentMemoryVersion(payload),
+          };
         },
       );
-      if (saved !== null) setVersion(saved);
+      if (saved.version !== null) setVersion(saved.version);
+      onSaved(saved.memoryVersion);
       setMessage("注记操作已保存。");
       router.refresh();
     } catch (error) {

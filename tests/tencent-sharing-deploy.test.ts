@@ -14,7 +14,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-const bash = process.platform === "win32" ? "C:/Program Files/Git/bin/bash.exe" : "/bin/bash";
+const bash =
+  process.env.PALACE_TEST_BASH ??
+  (process.platform === "win32" ? "C:/Program Files/Git/bin/bash.exe" : "/bin/bash");
 const revision = "a".repeat(40);
 const script = path.resolve("scripts/deploy-museum-sharing.sh").replaceAll("\\", "/");
 

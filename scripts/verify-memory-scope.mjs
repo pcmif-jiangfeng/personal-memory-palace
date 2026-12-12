@@ -1,6 +1,7 @@
 // Run after pnpm build; all data and sessions are disposable test fixtures.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { museumPhotoStorageKey } from "../src/storage/photo-storage-key.ts";
 import sharp from "sharp";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -51,8 +52,18 @@ try {
   const photoInsert = db.prepare(
     "INSERT INTO uploaded_photos (id,museum_id,original_name,mime_type,optimized_storage_key,width,height,created_at) VALUES (?,?,'Test Photo','image/webp',?,1,1,?)",
   );
-  photoInsert.run("photo-a", museumA, "test-a.webp", now);
-  photoInsert.run("photo-b", museumB, "test-b.webp", now);
+  for (const [id, museumId] of [
+    ["photo-a", museumA],
+    ["photo-b", museumB],
+  ]) {
+    const key = museumPhotoStorageKey(museumId);
+    const file = path.join(directory, "images", key);
+    mkdirSync(path.dirname(file), { recursive: true });
+    await sharp({ create: { width: 1, height: 1, channels: 3, background: "#7699aa" } })
+      .webp()
+      .toFile(file);
+    photoInsert.run(id, museumId, key, now);
+  }
   const stageInsert = db.prepare(
     "INSERT INTO stages (id,museum_id,title,is_public,created_at,updated_at) VALUES (?,?,?,0,?,?)",
   );
@@ -143,7 +154,7 @@ try {
   );
   assert.deepEqual((await call(scoped("/api/memories?q=B%20Secret"), sessions[1])).memories, []);
   assert.equal((await call(scoped("/api/recall"), sessions[1])).memory.id, "own");
-  assert.equal((await call("/api/recall", undefined)).memory, null);
+  await call("/api/recall", undefined, undefined, 401);
   await call(scoped("/api/stages/stage-a"), undefined, undefined, 401);
   await call(scoped("/api/stages/stage-a"), sessions[2], undefined, 404);
   await call(scoped("/api/stages/stage-b"), sessions[1], undefined, 404);
@@ -267,6 +278,14 @@ try {
     scoped(`/api/stages/${createdStage.id}/publication`),
     sessions[1],
     { isPublic: false },
+    403,
+    base,
+    "PUT",
+  );
+  await call(
+    scoped(`/api/stages/${createdStage.id}/publication`),
+    sessions[0],
+    { isPublic: false },
     200,
     base,
     "PUT",
@@ -321,8 +340,9 @@ try {
     headers: { origin: base, "content-type": "application/json" },
     body: JSON.stringify({ password: "isolated-legacy-password" }),
   });
-  assert.equal(legacy.status, 200);
-  const legacyCookie = legacy.headers.get("set-cookie").split(";")[0];
+  assert.equal(legacy.status, 410);
+  assert.equal(legacy.headers.get("set-cookie"), null);
+  const legacyCookie = "memory_palace_owner=retired";
   const legacyWrite = await fetch(`${base}${scoped("/api/memories/own")}`, {
     method: "POST",
     headers: { origin: base, cookie: legacyCookie, "content-type": "application/json" },
@@ -352,7 +372,11 @@ try {
   await call(
     scoped("/api/memories/own"),
     sessions[1],
-    { action: "relations", relatedMemoryIds: ["foreign"] },
+    {
+      action: "relations",
+      relatedMemoryIds: ["foreign"],
+      version: (await call(scoped("/api/memories/own"), sessions[1])).memory.version,
+    },
     400,
   );
   const input = {
@@ -422,7 +446,18 @@ try {
   await media(photoA, sessions[2], 404);
   await call(scoped(`/api/photos/${photoB.id}/archive`), sessions[1], {}, 404);
   await call(scoped(`/api/photos/${photoB.id}`), sessions[0], undefined, 404, base, "DELETE");
-  await call(scoped(`/api/photos/${photoA.id}`), sessions[1], undefined, 403, base, "DELETE");
+  async function checkPhotoTrash(session) {
+    await call(scoped(`/api/photos/${photoA.id}`), session, undefined, 200, base, "DELETE");
+    await media(photoA, session, 404);
+    const restored = await call(scoped("/api/trash"), session, {
+      type: "photo",
+      action: "restore",
+      ids: [photoA.id],
+    });
+    assert.deepEqual(restored.succeededIds, [photoA.id]);
+    await media(photoA, session, 200);
+  }
+  await checkPhotoTrash(sessions[1]);
   assert.ok(
     (await call(scoped("/api/photos?source=recent"), sessions[1])).items.some(
       (photo) => photo.id === photoA.id,
@@ -489,11 +524,11 @@ try {
     (await call(scoped(`/api/memories/${photoMemory.id}`), sessions[0])).memory,
     attributedMemory,
   );
-  await call(scoped(`/api/memories/${photoMemory.id}`), sessions[1], {
-    action: "publication",
-    isPublic: false,
-  });
-  await call(scoped(`/api/photos/${photoA.id}`), sessions[0], undefined, 409, base, "DELETE");
+  const publication = { action: "publication", isPublic: false };
+  const photoMemoryUrl = scoped(`/api/memories/${photoMemory.id}`);
+  await call(photoMemoryUrl, sessions[1], publication, 403);
+  await call(photoMemoryUrl, sessions[0], publication);
+  await checkPhotoTrash(sessions[0]);
   const filtered = await call(
     scoped("/api/photos?source=library&q=Photo%20acceptance"),
     sessions[1],
@@ -542,7 +577,7 @@ try {
       if (message.type() === "error") {
         if (expectingConflict && /Failed to load resource.*409/.test(message.text()))
           expectedConflictErrors.push(message.text());
-        else errors.push(message.text());
+        else errors.push(`${message.location().url}: ${message.text()}`);
       }
     });
     await page.goto(`${base}/workspace?museumId=${museumA}`, { waitUntil: "networkidle" });
@@ -564,7 +599,7 @@ try {
       const img = document.querySelector(`[data-photo-id="${photoId}"] img`);
       return img?.complete && img.naturalWidth > 0;
     }, browserPhoto.id);
-    assert.equal(await tile.locator(".photo-tile-delete").isDisabled(), true);
+    assert.equal(await tile.locator(".photo-tile-delete").isEnabled(), true);
     await tile.locator("input[type=checkbox]").check();
     await page.locator('a[href*="/memories/new?"]').click();
     assert.ok(page.url().includes(`museumId=${museumA}`));
@@ -733,7 +768,7 @@ try {
     });
     for (const kind of ["stage", "profile"]) {
       const isStage = kind === "stage";
-      const endpoint = isStage ? scoped("/api/stages/stage-a") : "/api/museums";
+      const endpoint = scoped(isStage ? "/api/stages/stage-a" : "/api/museums");
       const method = isStage ? "PUT" : "PATCH";
       await settingsPage.goto(`${base}${isStage ? `/stages?museumId=${museumA}` : "/account"}`, {
         waitUntil: "networkidle",
@@ -873,8 +908,8 @@ try {
   const sharedPage = await fetch(`${base}${share.url}`, { headers: { cookie: shareCookie } });
   const sharedHtml = await sharedPage.text();
   assert.match(sharedHtml, /Share acceptance/);
-  assert.match(sharedHtml, /创建者未记录/);
-  assert.match(sharedHtml, /最后由 owner-a 编辑/);
+  assert.match(sharedHtml, /owner-a/);
+  assert.doesNotMatch(sharedHtml, /创建者未记录|最后由 owner-a 编辑/);
   await call(scoped("/api/trash"), sessions[0], {
     type: "memory",
     action: "trash",
@@ -922,7 +957,7 @@ try {
           .sort(),
       ),
     );
-  async function deniedMatrix(token, target, museumDenied = false, photoDeleteStatus = 404) {
+  async function deniedMatrix(token, target, museumDenied = false) {
     const before = snapshotDomain();
     const spoofedIdentity = { userId: target.ownerUserId, museumId: target.museumId };
     await call(scoped(`/api/memories/${target.memory}`), token, undefined, 404);
@@ -963,14 +998,7 @@ try {
     );
     await call(scoped(`/api/stages/${target.stage}`), token, undefined, 404, base, "DELETE");
     await call(scoped(`/api/photos/${target.photo}/archive`), token, {}, 404);
-    await call(
-      scoped(`/api/photos/${target.photo}`),
-      token,
-      undefined,
-      photoDeleteStatus,
-      base,
-      "DELETE",
-    );
+    await call(scoped(`/api/photos/${target.photo}`), token, undefined, 404, base, "DELETE");
     await call(
       scoped("/api/shares"),
       token,
@@ -1023,7 +1051,7 @@ try {
     trashStage: "idor-trash-stage-a",
   };
   await deniedMatrix(sessions[0], targetB);
-  await deniedMatrix(sessions[1], targetB, false, 403);
+  await deniedMatrix(sessions[1], targetB);
   await deniedMatrix(sessions[2], targetA, true);
   const wrongToken = `${share.token}tampered`;
   assert.equal((await fetch(`${base}/share/${wrongToken}`)).status, 404);

@@ -22,6 +22,13 @@ function hasColumn(database: DatabaseSync, table: string, column: string): boole
   );
 }
 
+function ensureMuseumVisitToken(database: DatabaseSync) {
+  if (!hasColumn(database, "museums", "id")) return;
+  if (!hasColumn(database, "museums", "visit_token"))
+    database.exec("ALTER TABLE museums ADD COLUMN visit_token TEXT");
+  database.exec("CREATE UNIQUE INDEX IF NOT EXISTS museums_visit_token_unique ON museums(visit_token) WHERE visit_token IS NOT NULL");
+}
+
 const migrations: readonly Migration[] = [
   {
     version: 1,
@@ -493,11 +500,20 @@ const migrations: readonly Migration[] = [
   },
   {
     version: 37,
+    migrate: ensureMuseumVisitToken,
+  },
+  {
+    version: 38,
     migrate(database) {
-      if (!hasColumn(database, "museums", "id")) return;
-      if (!hasColumn(database, "museums", "visit_token"))
-        database.exec("ALTER TABLE museums ADD COLUMN visit_token TEXT");
-      database.exec("CREATE UNIQUE INDEX IF NOT EXISTS museums_visit_token_unique ON museums(visit_token) WHERE visit_token IS NOT NULL");
+      // Local pre-release databases may have recorded the photo index as version 37.
+      ensureMuseumVisitToken(database);
+      const columns = ["museum_id", "created_at", "id", "trashed_at"];
+      if (!columns.every((column) => hasColumn(database, "uploaded_photos", column))) return;
+      database.exec(`
+        CREATE INDEX IF NOT EXISTS photo_catalog_page
+        ON uploaded_photos(museum_id, created_at DESC, id DESC)
+        WHERE trashed_at IS NULL
+      `);
     },
   },
 ];

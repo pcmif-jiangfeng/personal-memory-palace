@@ -184,7 +184,7 @@ test("adds photo library membership to an existing owner database without losing
       versions,
       [
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
-        26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37,
+        26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38,
       ],
     );
   } finally {
@@ -377,6 +377,10 @@ test("records each database migration once", () => {
   try {
     initializeDatabase(databasePath, false).close();
     const database = initializeDatabase(databasePath, false);
+    assert.deepEqual(
+      database.prepare("PRAGMA index_info(photo_catalog_page)").all().map((row) => row.name),
+      ["museum_id", "created_at", "id"],
+    );
     const versions = database
       .prepare("SELECT version FROM schema_migrations ORDER BY version")
       .all()
@@ -387,7 +391,7 @@ test("records each database migration once", () => {
       versions,
       [
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
-        26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37,
+        26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38,
       ],
     );
   } finally {

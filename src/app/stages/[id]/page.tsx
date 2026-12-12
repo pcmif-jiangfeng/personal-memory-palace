@@ -2,13 +2,12 @@ import { unstable_rethrow, notFound } from "next/navigation";
 import { MemoryCard } from "@/components/memory-card";
 import { PageIntro } from "@/components/page-intro";
 import { StageDeleteAction } from "@/components/stage-delete-action";
-import { findStageById, listMemoriesByStage } from "@/data/memory-repository";
+import { listMemorySummariesInMuseumInDatabase } from "@/data/memory-repository";
 import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
 import { readScopedStage } from "@/data/scoped-stage";
 import { memoryPageScope } from "@/memory-page-scope";
 import { getDatabase } from "@/data/database";
-import { listScopedMemories } from "@/data/scoped-memory";
 
 export const dynamic = "force-dynamic";
 
@@ -24,16 +23,14 @@ export default async function StageViewPage({
   let stage;
   try {
     scope = await memoryPageScope((await searchParams).museumId);
-    stage = scope ? readScopedStage(getDatabase(), scope, id) : findStageById(id, true);
+    stage = readScopedStage(getDatabase(), scope, id);
   } catch (error) {
     unstable_rethrow(error);
     notFound();
   }
   if (!stage) notFound();
   const owner = Boolean(scope);
-  const memories = scope
-    ? listScopedMemories(getDatabase(), scope).filter((memory) => memory.stageId === id)
-    : listMemoriesByStage(id, true);
+  const memories = listMemorySummariesInMuseumInDatabase(getDatabase(), scope.museumId, false, "", { stageId: id });
   const coverKey = stage.coverKey ?? memories.find((memory) => memory.coverKey)?.coverKey ?? null;
 
   return (

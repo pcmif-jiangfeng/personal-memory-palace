@@ -17,6 +17,7 @@ COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/scripts/backup.mjs ./maintenance/backup.mjs
+COPY --from=builder /app/scripts/prepare-update.ts ./maintenance/prepare-update.ts
 COPY --from=builder /app/scripts/restore-backup.mjs ./maintenance/restore-backup.mjs
 COPY --from=builder /app/scripts/recover-file-operations.ts ./maintenance/recover-file-operations.ts
 COPY --from=builder /app/scripts/send-museum-notifications.ts ./maintenance/send-museum-notifications.ts

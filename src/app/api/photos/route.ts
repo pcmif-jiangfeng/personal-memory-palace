@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  listMatchingPhotoIdsInDatabase,
   listUploadedPhotosByIds,
   queryWorkspacePhotoCatalog,
   type PhotoCatalogQuery,
@@ -45,13 +46,7 @@ export async function GET(request: Request) {
       query: searchParams.get("q") || undefined,
     };
     if (selection === "ids") {
-      const ids: string[] = [];
-      let cursor: string | undefined;
-      do {
-        const page = queryWorkspacePhotoCatalog({ ...query, limit: 60, cursor }, scope.museumId);
-        ids.push(...page.items.map((photo) => photo.id));
-        cursor = page.nextCursor ?? undefined;
-      } while (cursor);
+      const ids = listMatchingPhotoIdsInDatabase(getDatabase(), query, scope.museumId);
       return NextResponse.json({ ids }, { headers: { "Cache-Control": "no-store" } });
     }
     const page = queryWorkspacePhotoCatalog(query, scope.museumId);

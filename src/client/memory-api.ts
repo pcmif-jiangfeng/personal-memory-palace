@@ -28,6 +28,17 @@ function decodeOk(value: unknown): void {
   if (readRecord(value).ok !== true) throw new TypeError("Expected a successful response");
 }
 
+export function readParentMemoryVersion(value: unknown): number {
+  const { memoryVersion } = readRecord(value);
+  if (
+    typeof memoryVersion !== "number" ||
+    !Number.isSafeInteger(memoryVersion) ||
+    memoryVersion < 1
+  )
+    throw new TypeError("Expected a parent Memory version");
+  return memoryVersion;
+}
+
 function decodeMemoryVersion(value: unknown): number {
   const record = readRecord(value);
   decodeOk(value);
@@ -36,10 +47,10 @@ function decodeMemoryVersion(value: unknown): number {
   return record.version as number;
 }
 
-function performExhibitAction(
+function saveMemoryAction(
   memoryId: string,
   action: Record<string, unknown>,
-  version: number,
+  version?: number,
   museumId?: string,
 ): Promise<number> {
   return requestJson(
@@ -107,16 +118,20 @@ export function updateMemoryDetails(memoryId: string, input: MemoryDetailsInput)
   );
 }
 
-export function setMemoryPublic(memoryId: string, isPublic: boolean): Promise<void> {
-  return performMemoryAction(memoryId, { action: "publication", isPublic });
+export function setMemoryPublic(memoryId: string, isPublic: boolean): Promise<number> {
+  return saveMemoryAction(memoryId, { action: "publication", isPublic });
 }
 
-export function addMemoryNote(memoryId: string, content: string): Promise<void> {
-  return performMemoryAction(memoryId, { action: "note", content });
+export function addMemoryNote(memoryId: string, content: string): Promise<number> {
+  return saveMemoryAction(memoryId, { action: "note", content });
 }
 
-export function updateMemoryRelations(memoryId: string, relatedMemoryIds: string[]): Promise<void> {
-  return performMemoryAction(memoryId, { action: "relations", relatedMemoryIds });
+export function updateMemoryRelations(
+  memoryId: string,
+  relatedMemoryIds: string[],
+  version: number,
+): Promise<number> {
+  return saveMemoryAction(memoryId, { action: "relations", relatedMemoryIds }, version);
 }
 
 export function trashMemory(memoryId: string): Promise<void> {
@@ -129,7 +144,7 @@ export function addMemoryPhotos(
   version: number,
   museumId?: string,
 ): Promise<number> {
-  return performExhibitAction(memoryId, { action: "addPhotos", photoIds }, version, museumId);
+  return saveMemoryAction(memoryId, { action: "addPhotos", photoIds }, version, museumId);
 }
 
 export function removeMemoryPhoto(
@@ -138,7 +153,7 @@ export function removeMemoryPhoto(
   version: number,
   museumId?: string,
 ): Promise<number> {
-  return performExhibitAction(memoryId, { action: "removePhoto", photoId }, version, museumId);
+  return saveMemoryAction(memoryId, { action: "removePhoto", photoId }, version, museumId);
 }
 
 export function reorderMemoryPhotos(
@@ -147,7 +162,7 @@ export function reorderMemoryPhotos(
   version: number,
   museumId?: string,
 ): Promise<number> {
-  return performExhibitAction(memoryId, { action: "reorderPhotos", photoIds }, version, museumId);
+  return saveMemoryAction(memoryId, { action: "reorderPhotos", photoIds }, version, museumId);
 }
 
 export function setMemoryCover(
@@ -156,7 +171,7 @@ export function setMemoryCover(
   version: number,
   museumId?: string,
 ): Promise<number> {
-  return performExhibitAction(memoryId, { action: "setCover", photoId }, version, museumId);
+  return saveMemoryAction(memoryId, { action: "setCover", photoId }, version, museumId);
 }
 
 export function updateMemoryExhibitMetadata(
@@ -167,7 +182,7 @@ export function updateMemoryExhibitMetadata(
   version: number,
   museumId?: string,
 ): Promise<number> {
-  return performExhibitAction(
+  return saveMemoryAction(
     memoryId,
     {
       action: "exhibitMetadata",

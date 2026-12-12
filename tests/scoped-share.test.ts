@@ -41,7 +41,7 @@ const enabled = { enabled: true, mode: "link" as const, password: "", rotate: fa
 test("a shared link follows accepted member edits but not stale or departed member edits", () => {
   const { db, owner, member } = fixture();
   try {
-    const token = configureScopedShare(db, owner, "own", enabled)!;
+    const token = configureScopedShare(db, owner, "own", enabled).token!;
     const loaded = findMemoryDetailsInDatabase(db, "own")!;
     const edit = {
       action: "details" as const,
@@ -78,14 +78,14 @@ test("only Museum Owner may configure or disable an owned share; token rotation 
   try {
     assert.throws(() => configureScopedShare(db, member, "own", enabled));
     assert.throws(() => configureScopedShare(db, owner, "foreign", enabled));
-    const token = configureScopedShare(db, owner, "own", enabled)!;
+    const token = configureScopedShare(db, owner, "own", enabled).token!;
     assert.equal(
       db.prepare("SELECT museum_id FROM share_configs WHERE memory_id='own'").get()!.museum_id,
       owner.museumId,
     );
     assert.ok(getSharedMemoryInDatabase(db, token));
-    assert.equal(configureScopedShare(db, owner, "own", enabled), token);
-    const rotated = configureScopedShare(db, owner, "own", { ...enabled, rotate: true })!;
+    assert.equal(configureScopedShare(db, owner, "own", enabled).token, token);
+    const rotated = configureScopedShare(db, owner, "own", { ...enabled, rotate: true }).token!;
     assert.notEqual(rotated, token);
     assert.equal(getSharedMemoryInDatabase(db, token), null);
     db.prepare("UPDATE museums SET status='pending_deletion' WHERE id=?").run(owner.museumId);
@@ -101,7 +101,7 @@ test("only Museum Owner may configure or disable an owned share; token rotation 
 test("share reads exclude foreign notes and private/foreign related Memories; corrupted share ownership is rejected", () => {
   const { db, owner, foreignMuseum } = fixture();
   try {
-    const token = configureScopedShare(db, owner, "own", enabled)!;
+    const token = configureScopedShare(db, owner, "own", enabled).token!;
     db.prepare(
       "INSERT INTO later_notes (id,memory_id,museum_id,content,created_at) VALUES ('bad-note','own',?,'Secret','now')",
     ).run(foreignMuseum);
@@ -135,7 +135,7 @@ test("password shares require the password, ignore ordinary publication and stop
       ...enabled,
       mode: "password",
       password: "correct-password",
-    })!;
+    }).token!;
     assert.equal(getSharedMemoryInDatabase(db, token), null);
     assert.equal(getSharedMemoryInDatabase(db, token, "wrong-password"), null);
     assert.ok(getSharedMemoryInDatabase(db, token, "correct-password"));
@@ -154,7 +154,7 @@ test("password shares require the password, ignore ordinary publication and stop
     db.close();
   }
 });
-test("Memory permanent deletion queues photos with Museum ownership and refuses conflicting journals", () => {
+test("Memory permanent deletion retains library photos and refuses conflicting journals", () => {
   const { db, owner, foreignMuseum } = fixture();
   try {
     const key = `uploads/museums/${owner.museumId}/optimized/11111111-1111-4111-8111-111111111111.webp`;
@@ -181,10 +181,10 @@ test("Memory permanent deletion queues photos with Museum ownership and refuses 
     assert.ok(db.prepare("SELECT id FROM uploaded_photos WHERE id='photo'").get());
     db.prepare("DELETE FROM photo_deletion_jobs WHERE photo_id='different-photo'").run();
     manageScopedMemory(db, owner, "own", { action: "permanent", confirm: true });
+    assert.ok(db.prepare("SELECT id FROM uploaded_photos WHERE id='photo'").get());
     assert.equal(
-      db.prepare("SELECT museum_id FROM photo_deletion_jobs WHERE photo_id='photo'").get()!
-        .museum_id,
-      owner.museumId,
+      db.prepare("SELECT 1 FROM photo_deletion_jobs WHERE photo_id='photo'").get(),
+      undefined,
     );
   } finally {
     db.close();

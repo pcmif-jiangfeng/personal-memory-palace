@@ -21,6 +21,14 @@ export async function verifyPhotoTrash({
   const shareUrl = new URL((await shared.json()).url, origin);
   const sharedMedia = `${mediaUrl}?share=${shareUrl.pathname.split("/").pop()}`;
   assert.equal((await visitor.request.get(sharedMedia)).status(), 200);
+  async function selectedIds() {
+    const response = await member.request.get(
+      `${origin}/api/photos?museumId=${museumId}&source=library&selection=ids`,
+    );
+    assert.equal(response.status(), 200);
+    return (await response.json()).ids;
+  }
+  assert.ok((await selectedIds()).includes(photoId));
   const pages = await Promise.all([member.newPage(), owner.newPage()]);
   const errors = [];
   for (const page of pages) page.on("pageerror", (error) => errors.push(error.message));
@@ -35,6 +43,7 @@ export async function verifyPhotoTrash({
     memberPage.once("dialog", (dialog) => dialog.accept());
     await memberPage.getByRole("button", { name: `删除照片“${photoName}”`, exact: true }).click();
     assert.equal((await deletion).status(), 200);
+    assert.ok(!(await selectedIds()).includes(photoId));
     assert.equal((await visitor.request.get(sharedMedia)).status(), 404);
     assert.equal((await member.request.get(mediaUrl)).status(), 404);
     const invalidReuse = await member.request.post(`${origin}/api/museums/${museumId}/memories`, {
@@ -93,6 +102,7 @@ export async function verifyPhotoTrash({
     );
     await section(memberPage).getByRole("button", { name: "批量恢复", exact: true }).click();
     assert.deepEqual((await (await restoration).json()).succeededIds, [photoId]);
+    assert.ok((await selectedIds()).includes(photoId));
     assert.equal((await visitor.request.get(sharedMedia)).status(), 200);
     assert.equal((await member.request.get(mediaUrl)).status(), 200);
     assert.deepEqual(errors, []);

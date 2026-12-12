@@ -10,6 +10,13 @@ import {
 } from "../src/data/scoped-memory.ts";
 import { withTransaction } from "../src/data/transaction.ts";
 import { ApiError } from "../src/http/errors.ts";
+import {
+  galleryOverview,
+  galleryPageSize,
+  listMemoryChoices,
+  listMemorySummariesInMuseumInDatabase,
+  recallInMuseum,
+} from "../src/data/memory-repository.ts";
 import type { MemoryAction } from "../src/data/scoped-memory.ts";
 
 function fixture() {
@@ -86,6 +93,69 @@ test("publication is owner-only even when a collaborator can edit the Memory", (
   }
 });
 
+test("gallery pagination, stage counts, relation choices and recall stay within the palace", () => {
+  const {
+    db,
+    owner: { museumId },
+  } = fixture();
+  try {
+    db.prepare(
+      "INSERT INTO stages(id,museum_id,title,created_at,updated_at) VALUES ('s',?,'Stage','now','now')",
+    ).run(museumId);
+    const insert = db.prepare(
+      "INSERT INTO memories(id,museum_id,stage_id,title,story,created_at,updated_at) VALUES (?,?,'s','Title','Story','now','now')",
+    );
+    for (let i = 0; i < galleryPageSize; i++) insert.run("item-" + i, museumId);
+    const first = listMemorySummariesInMuseumInDatabase(db, museumId, false, "", { offset: 0 });
+    const last = listMemorySummariesInMuseumInDatabase(db, museumId, false, "", {
+      offset: galleryPageSize,
+    });
+    assert.equal(first.length, galleryPageSize + 1);
+    assert.equal(last.length, 1);
+    assert.equal(last[0].id, first[galleryPageSize].id);
+    assert.equal(galleryOverview(db, museumId).stages[0].memoryCount, galleryPageSize);
+    assert.equal(
+      listMemorySummariesInMuseumInDatabase(db, museumId, false, "", { stageId: "s" }).length,
+      galleryPageSize,
+    );
+    db.exec("UPDATE memories SET trashed_at='now' WHERE stage_id='s'");
+    assert.deepEqual(listMemoryChoices(db, museumId), [{ id: "own", title: "Title" }]);
+    assert.deepEqual(
+      recallInMuseum(db, museumId),
+      listMemorySummariesInMuseumInDatabase(db, museumId)[0],
+    );
+    db.exec("UPDATE memories SET trashed_at='now' WHERE id='own'");
+    assert.equal(recallInMuseum(db, museumId), null);
+  } finally {
+    db.close();
+  }
+});
+test("stale relation saves from either endpoint cannot clear a collaborator's changes", () => {
+  const { db, owner, member } = fixture();
+  try {
+    db.prepare(
+      "INSERT INTO memories(id,museum_id,title,story,created_at,updated_at) VALUES ('peer',?,'Peer','Story','now','now')",
+    ).run(owner.museumId);
+    manageScopedMemory(db, owner, "own", {
+      action: "relations",
+      relatedMemoryIds: ["peer"],
+      version: 1,
+    });
+    for (const id of ["own", "peer"])
+      assert.throws(
+        () =>
+          manageScopedMemory(db, member, id, {
+            action: "relations",
+            relatedMemoryIds: [],
+            version: 1,
+          }),
+        (error) => error instanceof ApiError && error.status === 409,
+      );
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM memory_relations").get()?.n, 1);
+  } finally {
+    db.close();
+  }
+});
 test("cross-Museum IDs and foreign relations are rejected without changing either Museum", () => {
   const { db, owner, member } = fixture();
   try {
@@ -104,7 +174,11 @@ test("cross-Museum IDs and foreign relations are rejected without changing eithe
         (e) => e instanceof ApiError && e.status === 404,
       );
     assert.throws(() =>
-      manageScopedMemory(db, member, "own", { action: "relations", relatedMemoryIds: ["other"] }),
+      manageScopedMemory(db, member, "own", {
+        action: "relations",
+        relatedMemoryIds: ["other"],
+        version: 1,
+      }),
     );
     assert.equal(db.prepare("SELECT title FROM memories WHERE id='other'").get()?.title, "Title");
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM memory_relations").get()?.n, 0);

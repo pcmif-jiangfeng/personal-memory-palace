@@ -46,8 +46,8 @@ test("shared deletion with active members invalidates transfers and respects the
         "INSERT INTO memories(id,museum_id,title,story,created_at,updated_at) VALUES (?,?,'Title','Story','now','now')",
       ).run(id, museum.id);
     const scope = { userId: users[0].id, museumId: museum.id };
-    const enabled = configureScopedShare(db, scope, "enabled", { enabled: true, mode: "link" })!;
-    const disabled = configureScopedShare(db, scope, "disabled", { enabled: true, mode: "link" })!;
+    const enabled = configureScopedShare(db, scope, "enabled", { enabled: true, mode: "link" }).token!;
+    const disabled = configureScopedShare(db, scope, "disabled", { enabled: true, mode: "link" }).token!;
     configureScopedShare(db, scope, "disabled", { enabled: false, mode: "link" });
     const request = transfer(db, users[0].id, museum.id, {
       confirm: true,

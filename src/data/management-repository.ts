@@ -99,14 +99,34 @@ export function updateMemoryRelationsInDatabase(
     if (valid.length !== ids.length) throw new DomainError("INVALID_RELATIONS");
   }
   withTransaction(database, () => {
-    database
-      .prepare("DELETE FROM memory_relations WHERE memory_id = ? OR related_memory_id = ?")
-      .run(memoryId, memoryId);
+    // Only replace visible relations. Links to trashed memories must survive restoration.
+    const previous = new Set(
+      database
+        .prepare(
+          `
+      SELECT m.id FROM memory_relations r JOIN memories m
+      ON m.id=CASE WHEN r.memory_id=? THEN r.related_memory_id ELSE r.memory_id END
+      WHERE (r.memory_id=? OR r.related_memory_id=?) AND m.trashed_at IS NULL
+    `,
+        )
+        .all(memoryId, memoryId, memoryId)
+        .map(readIdRow),
+    );
+    const remove = database.prepare(
+      "DELETE FROM memory_relations WHERE memory_id=? AND related_memory_id=?",
+    );
     const insert = database.prepare(
       "INSERT INTO memory_relations (memory_id, related_memory_id, created_at) VALUES (?, ?, ?)",
     );
+    const bumpPeer = database.prepare("UPDATE memories SET version=version+1 WHERE id=?");
     const now = new Date().toISOString();
-    ids.forEach((id) => insert.run(...[memoryId, id].sort(), now));
+    for (const peer of new Set([...previous, ...ids])) {
+      if (previous.has(peer) === ids.includes(peer)) continue;
+      const pair = [memoryId, peer].sort();
+      if (previous.has(peer)) remove.run(...pair);
+      else insert.run(...pair, now);
+      bumpPeer.run(peer);
+    }
     database.prepare("UPDATE memories SET updated_at = ? WHERE id = ?").run(now, memoryId);
   });
 }
@@ -171,59 +191,15 @@ export function restoreStage(id: string) {
   restoreStageInDatabase(getDatabase(), id);
 }
 
-function queueUnreferencedPhotos(database: DatabaseSync, photoIds: string[]): void {
-  const select = database.prepare(`
-    SELECT id, museum_id AS museumId, optimized_storage_key AS optimizedStorageKey,
-           original_storage_key AS originalStorageKey
-    FROM uploaded_photos
-    WHERE id = ?
-      AND NOT EXISTS (
-        SELECT 1 FROM memory_images
-        WHERE memory_images.storage_key = uploaded_photos.optimized_storage_key
-      )
-      AND NOT EXISTS (
-        SELECT 1 FROM stage_covers
-        WHERE stage_covers.storage_key = uploaded_photos.optimized_storage_key
-      )
-  `);
-  const insert = database.prepare(`
-    INSERT OR IGNORE INTO photo_deletion_jobs
-      (photo_id, optimized_storage_key, original_storage_key, created_at, last_error, museum_id)
-    VALUES (?, ?, ?, ?, NULL, ?)
-  `);
-  for (const photoId of new Set(photoIds)) {
-    const photo = select.get(photoId) as
-      | {
-          id: string;
-          museumId: string | null;
-          optimizedStorageKey: string;
-          originalStorageKey: string | null;
-        }
-      | undefined;
-    if (!photo) continue;
-    const existingJob = database
-      .prepare(
-        "SELECT photo_id,museum_id,optimized_storage_key,original_storage_key FROM photo_deletion_jobs WHERE photo_id=? OR optimized_storage_key=?",
-      )
-      .get(photo.id, photo.optimizedStorageKey);
-    if (
-      existingJob &&
-      (existingJob.photo_id !== photo.id ||
-        existingJob.museum_id !== photo.museumId ||
-        existingJob.optimized_storage_key !== photo.optimizedStorageKey ||
-        existingJob.original_storage_key !== photo.originalStorageKey)
-    ) {
-      throw new DomainError("INVALID_PHOTOS");
-    }
-    insert.run(
-      photo.id,
-      photo.optimizedStorageKey,
-      photo.originalStorageKey,
-      new Date().toISOString(),
-      photo.museumId,
-    );
-    redactObjectAuditInDatabase(database, photo.museumId, "photo", photo.id);
-    database.prepare("DELETE FROM uploaded_photos WHERE id = ?").run(photo.id);
+// Removing a Memory or Stage never authorizes deleting a library asset.
+function checkPhotoJobs(database: DatabaseSync, photoIds: string[]): void {
+  const pending = database.prepare(`
+    SELECT 1 FROM uploaded_photos p JOIN photo_deletion_jobs j
+    ON j.photo_id=p.id OR j.optimized_storage_key=p.optimized_storage_key
+      OR j.original_storage_key=p.original_storage_key
+    WHERE p.id=? LIMIT 1`);
+  for (const id of photoIds) {
+    if (pending.get(id)) throw new DomainError("INVALID_PHOTOS");
   }
 }
 
@@ -248,7 +224,7 @@ export function permanentlyDeleteMemoryInDatabase(database: DatabaseSync, id: st
       .prepare("DELETE FROM memories WHERE id = ? AND trashed_at IS NOT NULL")
       .run(id);
     if (!result.changes) throw new DomainError("MEMORY_NOT_FOUND");
-    queueUnreferencedPhotos(database, photoIds);
+    checkPhotoJobs(database, photoIds);
   });
 }
 
@@ -277,7 +253,7 @@ export function permanentlyDeleteStageInDatabase(database: DatabaseSync, id: str
       .prepare("DELETE FROM stages WHERE id = ? AND trashed_at IS NOT NULL")
       .run(id);
     if (!result.changes) throw new DomainError("STAGE_NOT_FOUND");
-    queueUnreferencedPhotos(database, photoIds);
+    checkPhotoJobs(database, photoIds);
   });
 }
 

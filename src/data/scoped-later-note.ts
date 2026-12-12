@@ -5,6 +5,7 @@ import { withTransaction } from "./transaction.ts";
 import { writeAuditLogInDatabase } from "./audit-log.ts";
 import { LATER_NOTE_MAX_LENGTH } from "../domain/rules.ts";
 import { ApiError } from "../http/errors.ts";
+import { readNumber } from "./row-readers.ts";
 import { listLaterNotesInDatabase } from "./memory-repository.ts";
 import { redactObjectAuditInDatabase } from "./audit-content-redaction.ts";
 
@@ -86,9 +87,9 @@ export function manageScopedLaterNote(
         db.prepare("DELETE FROM later_notes WHERE id=? AND museum_id=?").run(id, scope.museumId);
         break;
     }
-    db.prepare(
-      "UPDATE memories SET version=version+1,updated_at=?,last_edited_by_user_id=? WHERE id=? AND museum_id=?",
-    ).run(timestamp, scope.userId, String(note.memory_id), scope.museumId);
+    const saved = db.prepare(
+      "UPDATE memories SET version=version+1,updated_at=?,last_edited_by_user_id=? WHERE id=? AND museum_id=? RETURNING version",
+    ).get(timestamp, scope.userId, String(note.memory_id), scope.museumId);
     writeAuditLogInDatabase(db, {
       actorUserId: scope.userId,
       museumId: scope.museumId,
@@ -96,6 +97,9 @@ export function manageScopedLaterNote(
       objectType: "laterNote",
       objectId: id,
     });
-    return input.action === "permanent" ? null : Number(note.version) + 1;
+    return {
+      version: input.action === "permanent" ? null : Number(note.version) + 1,
+      memoryVersion: readNumber(saved!, "version"),
+    };
   });
 }

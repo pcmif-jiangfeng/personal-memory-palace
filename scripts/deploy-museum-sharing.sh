@@ -29,7 +29,7 @@ docker exec "$CURRENT" node --input-type=module -e '
   const db = new DatabaseSync("/app/data/palace.sqlite", { readOnly: true });
   const version = db.prepare("SELECT MAX(version) AS n FROM schema_migrations").get().n;
   db.close();
-  if (![36,37].includes(version)) throw Error("This update requires schema 36 or 37; no legacy migrations were attempted");
+  if (![36,37,38].includes(version)) throw Error("This update requires schema 36, 37 or 38; no legacy migrations were attempted");
   console.log("当前数据库版本：" + version);
 '
 OLD_IMAGE="$(docker inspect -f '{{.Image}}' "$CURRENT")"
@@ -110,10 +110,10 @@ docker run --rm --entrypoint node -v "$SNAPSHOT:/deploy" "$IMAGE" \
   --experimental-strip-types --input-type=module -e '
     import { initializeDatabase } from "/app/src/data/database.ts";
     const db = initializeDatabase("/deploy/restore/palace.sqlite", false);
-    if (db.prepare("SELECT MAX(version) AS n FROM schema_migrations").get().n !== 37) throw Error("Unexpected migration version");
+    if (db.prepare("SELECT MAX(version) AS n FROM schema_migrations").get().n !== 38) throw Error("Unexpected migration version");
     if (db.prepare("PRAGMA integrity_check").get().integrity_check !== "ok" || db.prepare("PRAGMA foreign_key_check").all().length) throw Error("Restored data integrity check failed");
     db.close();
-    console.log("备份恢复与 Migration 37 验证通过。");
+    console.log("备份恢复与 Migration 38 验证通过。");
   '
 
 echo '保留旧容器，沿用现有数据挂载、环境变量与网站端口启动新版本…'

@@ -23,7 +23,7 @@ export function MemoryEditor({
 }: {
   photos: EditorPhoto[];
   stages: Stage[];
-  memories: MemorySummary[];
+  memories: Pick<MemorySummary, "id" | "title">[];
   museumId: string;
 }) {
   const router = useRouter();

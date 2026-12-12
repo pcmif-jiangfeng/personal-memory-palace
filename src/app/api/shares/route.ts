@@ -13,9 +13,14 @@ export async function POST(request: Request) {
   try {
     const scope = await memoryRequestScope(request);
     const input = await parseShareConfiguration(request);
-    const token = configureScopedShare(getDatabase(), scope, input.memoryId, input);
-    if (!token) return NextResponse.json({ ok: true });
-    return NextResponse.json({ token, url: `/share/${token}` });
+    const { token, memoryVersion } = configureScopedShare(
+      getDatabase(),
+      scope,
+      input.memoryId,
+      input,
+    );
+    if (!token) return NextResponse.json({ ok: true, memoryVersion });
+    return NextResponse.json({ token, url: `/share/${token}`, memoryVersion });
   } catch (error) {
     return apiErrorResponse(error, "configure-share");
   }

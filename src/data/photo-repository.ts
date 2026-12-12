@@ -172,15 +172,6 @@ export function addUploadedPhotos(
   return photos;
 }
 
-export function listWorkspacePhotos(): UploadedPhoto[] {
-  const rows = getDatabase().prepare(
-    `SELECT * FROM uploaded_photos
-     WHERE used_at IS NULL AND library_archived_at IS NULL AND trashed_at IS NULL
-     ORDER BY created_at DESC`
-  ).all().map(readPhotoRow);
-  return rows.map(mapPhoto);
-}
-
 export function listAllUploadedPhotos(museumId?: string): UploadedPhoto[] {
   const rows = getDatabase().prepare(
     "SELECT * FROM uploaded_photos WHERE trashed_at IS NULL AND (? IS NULL OR museum_id=?) ORDER BY created_at DESC"
@@ -202,10 +193,6 @@ export function listUploadedPhotosByIds(ids: string[], museumId?: string): Uploa
   });
 }
 
-export function listWorkspacePhotoCatalog(): WorkspacePhoto[] {
-  return listWorkspacePhotoCatalogInDatabase(getDatabase());
-}
-
 function encodePhotoCursor(row: PhotoRow): string {
   return Buffer.from(`${row.created_at}\n${row.id}`).toString("base64url");
 }
@@ -220,14 +207,7 @@ function decodePhotoCursor(cursor?: string): { createdAt: string; id: string } |
   }
 }
 
-export function queryWorkspacePhotoCatalogInDatabase(
-  database: ReturnType<typeof getDatabase>,
-  query: PhotoCatalogQuery,
-  museumId?: string,
-): PhotoCatalogPage {
-  const limit = Math.min(Math.max(query.limit ?? 40, 1), 60);
-  const cursor = decodePhotoCursor(query.cursor);
-  if (query.cursor && !cursor) throw new DomainError("INVALID_CURSOR");
+function photoCatalogFilter(query: PhotoCatalogQuery, museumId?: string) {
   const activeReference = `EXISTS (
     SELECT 1 FROM memory_images
     JOIN memories ON memories.id = memory_images.memory_id AND memories.trashed_at IS NULL
@@ -262,9 +242,36 @@ export function queryWorkspacePhotoCatalogInDatabase(
     )`);
     parameters.push(`%${normalizedQuery}%`);
   }
+  return { where, parameters };
+}
+
+// Select all matches across pages, independently of the currently displayed cursor.
+export function listMatchingPhotoIdsInDatabase(
+  database: ReturnType<typeof getDatabase>,
+  query: PhotoCatalogQuery,
+  museumId: string,
+): string[] {
+  const { where, parameters } = photoCatalogFilter(query, museumId);
+  const matches = database.prepare(`
+    SELECT id FROM uploaded_photos
+    WHERE ${where.join(" AND ")}
+    ORDER BY created_at DESC, id DESC
+  `).iterate(...parameters);
+  return Array.from(matches, (row) => readString(row, "id"));
+}
+
+export function queryWorkspacePhotoCatalogInDatabase(
+  database: ReturnType<typeof getDatabase>,
+  query: PhotoCatalogQuery,
+  museumId?: string,
+): PhotoCatalogPage {
+  const limit = Math.min(Math.max(query.limit ?? 40, 1), 60);
+  const cursor = decodePhotoCursor(query.cursor);
+  if (query.cursor && !cursor) throw new DomainError("INVALID_CURSOR");
+  const { where, parameters } = photoCatalogFilter(query, museumId);
   if (cursor) {
-    where.push("(created_at < ? OR (created_at = ? AND id < ?))");
-    parameters.push(cursor.createdAt, cursor.createdAt, cursor.id);
+    where.push("(created_at, id) < (?, ?)");
+    parameters.push(cursor.createdAt, cursor.id);
   }
   const rows = database.prepare(`
     SELECT * FROM uploaded_photos

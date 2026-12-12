@@ -180,15 +180,12 @@ test("Stage trash preserves local Memories as unclassified and cover deletion ne
     assert.equal(memory?.is_public, 0);
     assert.equal(memory?.trashed_at, null);
     manageScopedStage(db, owner, stage.id, { action: "permanent" });
-    assert.equal(
-      db.prepare("SELECT id FROM uploaded_photos WHERE id='own-photo'").get(),
-      undefined,
-    );
+    assert.ok(db.prepare("SELECT id FROM uploaded_photos WHERE id='own-photo'").get());
     assert.ok(db.prepare("SELECT id FROM uploaded_photos WHERE id='foreign-photo'").get());
     assert.equal(
       db.prepare("SELECT COUNT(*) AS n FROM photo_deletion_jobs WHERE photo_id='own-photo'").get()
         ?.n,
-      1,
+      0,
     );
   } finally {
     db.close();

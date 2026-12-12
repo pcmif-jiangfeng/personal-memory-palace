@@ -52,6 +52,18 @@ export async function verifyCollaborativeNotes({
     await row(page).getByRole("button", { name, exact: true }).click();
     assert.equal((await result).status(), expected);
   }
+  async function saveDetails(page, expected) {
+    const form = page.locator(".memory-details-form");
+    const response = page.waitForResponse(
+      (res) => res.url() === memoryUrl && res.request().method() !== "GET",
+    );
+    await form.locator('button[type="submit"]').click();
+    assert.equal((await response).status(), expected);
+  }
+  async function copyLink(page) {
+    await page.getByRole("button", { name: "复制这段记忆的链接" }).click();
+    await page.locator(".share-manager .share-url").waitFor();
+  }
   try {
     const target = `${origin}/memories/${memoryId}?museumId=${museumId}`;
     await Promise.all(pages.map((page) => page.goto(target, { waitUntil: "load" })));
@@ -76,6 +88,15 @@ export async function verifyCollaborativeNotes({
     await row(pages[1]).locator("textarea").fill("作者成功保存的新注记");
     await row(pages[2]).locator("textarea").fill("第二个标签页的未保存草稿");
     await click(pages[1], "保存注记修改");
+    await row(pages[1]).getByText("注记操作已保存。").waitFor();
+    await saveDetails(pages[1], 200);
+    // A share change must not silently accept another editor's intervening version.
+    await copyLink(pages[0]);
+    await saveDetails(pages[0], 409);
+    await pages[0].reload({ waitUntil: "load" });
+    await copyLink(pages[0]);
+    await pages[0].locator(".memory-exhibit-upload input:enabled").waitFor({ state: "attached" });
+    await saveDetails(pages[0], 200);
     await click(pages[2], "保存注记修改", 409);
     await row(pages[2]).getByRole("button", { name: "重新加载注记", exact: true }).waitFor();
     assert.equal(await row(pages[2]).locator("textarea").inputValue(), "第二个标签页的未保存草稿");
@@ -103,6 +124,11 @@ export async function verifyCollaborativeNotes({
     const after = (await (await member.request.get(memoryUrl)).json()).memory;
     assert.equal(after.story, memory.story);
     assert.ok(!after.laterNotes.some((item) => item.id === note.id));
+    await row(pages[0]).waitFor({ state: "detached" });
+    await copyLink(pages[0]);
+    await pages[0].getByRole("button", { name: "关闭这段记忆的分享" }).click();
+    await pages[0].locator(".share-manager .share-url").waitFor({ state: "detached" });
+    await saveDetails(pages[0], 200);
     assert.deepEqual(errors, []);
   } finally {
     await Promise.all(pages.map((page) => page.close()));

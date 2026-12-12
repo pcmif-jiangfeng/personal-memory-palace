@@ -65,9 +65,17 @@ export function manageScopedMemory(
     const beforeVersion = readNumber(
       db.prepare("SELECT version FROM memories WHERE id=?").get(id)!, "version",
     );
-    const exhibitWrite = input.action === "addPhotos" || input.action === "removePhoto" ||
-      input.action === "reorderPhotos" || input.action === "setCover" || input.action === "exhibitMetadata";
-    if ((input.action === "details" || exhibitWrite) && (!Number.isSafeInteger(input.version) || input.version < 1)) {
+    const guardedWrite =
+      input.action === "relations" ||
+      input.action === "addPhotos" ||
+      input.action === "removePhoto" ||
+      input.action === "reorderPhotos" ||
+      input.action === "setCover" ||
+      input.action === "exhibitMetadata";
+    if (
+      (input.action === "details" || guardedWrite) &&
+      (!Number.isSafeInteger(input.version) || input.version < 1)
+    ) {
       throw new ApiError("INVALID_MEMORY_VERSION", 400);
     }
     if (input.action === "details" && input.stageId)
@@ -102,7 +110,7 @@ export function manageScopedMemory(
     )
       throw new ApiError("INVALID_MEMORY_BINDING", 400);
     // The compare-and-increment belongs to the same transaction as every relation side effect.
-    if (exhibitWrite && !db.prepare("UPDATE memories SET version=version+1 WHERE id=? AND museum_id=? AND version=?")
+    if (guardedWrite && !db.prepare("UPDATE memories SET version=version+1 WHERE id=? AND museum_id=? AND version=?")
       .run(id, scope.museumId, input.version).changes) {
       throw new ApiError("MEMORY_VERSION_CONFLICT", 409);
     }
@@ -145,7 +153,7 @@ export function manageScopedMemory(
         break;
     }
     db.prepare("UPDATE memories SET last_edited_by_user_id=? WHERE id=?").run(scope.userId, id);
-    if (input.action !== "details" && !exhibitWrite) db.prepare("UPDATE memories SET version=version+1 WHERE id=?").run(id);
+    if (input.action !== "details" && !guardedWrite) db.prepare("UPDATE memories SET version=version+1 WHERE id=?").run(id);
     for (const table of ["memory_images", "later_notes"])
       db.prepare(`UPDATE ${table} SET museum_id=? WHERE memory_id=? AND museum_id IS NULL`).run(
         scope.museumId,
@@ -170,7 +178,7 @@ export function manageScopedMemory(
         ...(input.action === "publication" ? { isPublic: input.isPublic } : {}),
       },
     });
-    if (input.action === "details" || exhibitWrite) return savedVersion!;
+    if (input.action === "details" || guardedWrite || input.action === "note" || input.action === "publication") return savedVersion!;
   });
 }
 

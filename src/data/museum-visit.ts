@@ -43,12 +43,12 @@ function withoutMemberIdentity<
 export function listMuseumVisitContentInDatabase(db: DatabaseSync, token: string, query = "") {
   const museum = readMuseumVisitInDatabase(db, token);
   if (!museum) return null;
-  const memories = listMemorySummariesInMuseumInDatabase(db, museum.id, false, query, true).map(
+  const memories = listMemorySummariesInMuseumInDatabase(db, museum.id, false, query, { publicOnly: true }).map(
     withoutMemberIdentity,
   );
   // Shelf counts/previews use all visible memories, not the currently searched subset.
   const shelfMemories = query
-    ? listMemorySummariesInMuseumInDatabase(db, museum.id, false, "", true)
+    ? listMemorySummariesInMuseumInDatabase(db, museum.id, false, "", { publicOnly: true })
     : memories;
   const stages = listStagesInMuseumInDatabase(db, museum.id, false, undefined, true).map(
     (stage) => {

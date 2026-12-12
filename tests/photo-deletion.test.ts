@@ -331,7 +331,7 @@ test("startup recovery removes a file left by an interrupted upload", async () =
   }
 });
 
-test("permanent Memory deletion queues only photos with no remaining references", () => {
+test("permanent Memory deletion preserves both photo files without queuing cleanup", () => {
   const { directory, database, now } = createFixture();
   try {
     database
@@ -351,19 +351,12 @@ test("permanent Memory deletion queues only photos with no remaining references"
 
     permanentlyDeleteMemoryInDatabase(database, "memory-1");
 
-    assert.equal(
-      (database.prepare("SELECT COUNT(*) AS count FROM uploaded_photos").get() as { count: number })
-        .count,
-      0,
-    );
-    const job = database
-      .prepare(
-        `SELECT optimized_storage_key AS optimized,
-      original_storage_key AS original FROM photo_deletion_jobs WHERE photo_id = ?`,
-      )
-      .get("photo-1") as { optimized: string; original: string };
-    assert.equal(job.optimized, "uploads/owner/optimized/photo-1.webp");
-    assert.equal(job.original, "uploads/owner/original/photo-1.jpg");
+    const photo = database
+      .prepare("SELECT optimized_storage_key,original_storage_key FROM uploaded_photos WHERE id=?")
+      .get("photo-1");
+    assert.equal(photo?.optimized_storage_key, "uploads/owner/optimized/photo-1.webp");
+    assert.equal(photo?.original_storage_key, "uploads/owner/original/photo-1.jpg");
+    assert.equal(database.prepare("SELECT count(*) n FROM photo_deletion_jobs").get()?.n, 0);
   } finally {
     database.close();
     rmSync(directory, { recursive: true, force: true });

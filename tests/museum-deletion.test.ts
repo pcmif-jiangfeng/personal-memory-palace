@@ -272,7 +272,7 @@ test("pending Museum denies business reads, public Memory/Stage/photo/share acce
   const token = configureScopedShare(f.db, f.owner, "memory", {
     enabled: true,
     mode: "link",
-  })!;
+  }).token!;
   assert.ok(getSharedMemoryInDatabase(f.db, token));
   assert.ok(findStageByIdInDatabase(f.db, "stage", true));
   assert.equal(isPublicImageAccessibleInDatabase(f.db, f.key), true);

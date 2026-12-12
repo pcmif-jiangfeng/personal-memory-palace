@@ -77,7 +77,7 @@ const memoryActions: MemoryAction[] = [
     version: 1,
   },
   { action: "note", content: "private note never copied" },
-  { action: "relations", relatedMemoryIds: ["related"] },
+  { action: "relations", relatedMemoryIds: ["related"], version: 1 },
   { action: "addPhotos", photoIds: ["p3"], version: 1 },
   { action: "removePhoto", photoId: "p1", version: 1 },
   { action: "reorderPhotos", photoIds: ["p2", "p1"], version: 1 },
