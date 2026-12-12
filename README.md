@@ -76,6 +76,7 @@ pnpm dev
 | `node --experimental-strip-types scripts/verify-museum-visit.mjs` | 整馆参观、可见范围和链接撤销 |
 | `node --experimental-strip-types scripts/verify-memory-scope.mjs` | 多账号、内容归属、照片和分享的访问范围 |
 | `bash tests/update-tencent.sh` | 在临时目录模拟部署成功和失败回滚，无需连接生产服务器 |
+| `bash tests/maintain-tencent.sh` | 模拟磁盘不足、快照失败、重启、恢复校验失败和备份过期 |
 
 代码入口见 [页面和接口](src/app)、[交互组件](src/components)、[数据与迁移](src/data)、[维护脚本](scripts) 和 [测试](tests)。
 
@@ -86,5 +87,6 @@ pnpm dev
 - [腾讯云部署与回滚](docs/DEPLOYMENT.md) 包含首次建站和已有站点更新。当前数据库版本为 **38**，版本 37 添加整馆参观凭证，版本 38 添加照片分页索引。
 - [多人协作迁移与维护](docs/COLLABORATION_OPERATIONS.md) 说明旧库归属、配额映射、邮件和到期清理。早于版本 36 的数据库先核对迁移历史。
 - [备份与隔离恢复](docs/MIGRATION_BACKUP_SOP.md) 说明如何停写、备份、核验及保留旧版本。
+- [定时备份与巡检](docs/MAINTENANCE.md) 提供可选的单机定时任务。启用后每天制作快照时网站会短暂停机。
 
 发布到 GitHub 不会自动更新腾讯云。部署前先确认服务器当前版本、挂载和配置，部署后再用实际账号检查登录、旧照片、分享与邮件送达。

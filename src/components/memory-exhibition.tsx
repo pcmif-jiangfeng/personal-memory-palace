@@ -3,6 +3,7 @@ import type { MemoryDetails } from "@/domain/models";
 import { MemoryCard } from "@/components/memory-card";
 import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
+import { imageVariantUrl } from "@/components/image-variant-url";
 import { PhotoViewer } from "@/components/photo-viewer";
 import { MemoryAttribution } from "@/components/memory-attribution";
 import { museumVisitPath, museumVisitImageUrl } from "@/domain/museum-visit";
@@ -43,7 +44,7 @@ export function MemoryExhibition({
           <figure className="exhibition-hero">
             <img
               className="exhibition-image"
-              src={accessibleImagePath(imagePath)}
+              src={imageVariantUrl(accessibleImagePath(imagePath), "preview")}
               alt={memory.title}
             />
           </figure>

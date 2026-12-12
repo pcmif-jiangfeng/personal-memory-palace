@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listPhotoIds } from "../client/photo-api.ts";
 import type { PhotoCatalogQuery } from "../contracts/photo.ts";
 import {
@@ -13,36 +13,66 @@ import {
 export function usePhotoSelection(catalogQuery: PhotoCatalogQuery, reportLoadFailure: () => void) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectingAll, setSelectingAll] = useState(false);
-
-  const togglePhoto = useCallback((photoId: string) => {
-    setSelected((current) => togglePhotoSelection(current, photoId));
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), [catalogQuery]);
+  const cancelPending = useCallback(() => {
+    pending.current?.abort();
   }, []);
 
-  const selectPhoto = useCallback((photoId: string) => {
-    setSelected((current) => addPhotoSelection(current, photoId));
-  }, []);
+  const togglePhoto = useCallback(
+    (photoId: string) => {
+      cancelPending();
+      setSelected((current) => togglePhotoSelection(current, photoId));
+    },
+    [cancelPending],
+  );
 
-  const clearSelection = useCallback(() => setSelected(new Set()), []);
+  const selectPhoto = useCallback(
+    (photoId: string) => {
+      cancelPending();
+      setSelected((current) =>
+        current.has(photoId) ? current : addPhotoSelection(current, photoId),
+      );
+    },
+    [cancelPending],
+  );
 
-  const removePhotoFromSelection = useCallback((photoId: string) => {
-    setSelected((current) => removePhotoSelections(current, [photoId]));
-  }, []);
+  const clearSelection = useCallback(() => {
+    cancelPending();
+    setSelected(new Set());
+  }, [cancelPending]);
 
-  const removePhotosFromSelection = useCallback((photoIds: Iterable<string>) => {
-    setSelected((current) => removePhotoSelections(current, photoIds));
-  }, []);
+  const removePhotoFromSelection = useCallback(
+    (photoId: string) => {
+      cancelPending();
+      setSelected((current) => removePhotoSelections(current, [photoId]));
+    },
+    [cancelPending],
+  );
+
+  const removePhotosFromSelection = useCallback(
+    (photoIds: Iterable<string>) => {
+      cancelPending();
+      setSelected((current) => removePhotoSelections(current, photoIds));
+    },
+    [cancelPending],
+  );
 
   const selectAllFilteredPhotos = useCallback(async () => {
-    if (selectingAll) return;
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
     setSelectingAll(true);
     try {
-      setSelected(replacePhotoSelection(await listPhotoIds(catalogQuery)));
+      const ids = await listPhotoIds(catalogQuery, controller.signal);
+      if (!controller.signal.aborted) setSelected(replacePhotoSelection(ids));
     } catch {
-      reportLoadFailure();
+      if (!controller.signal.aborted) reportLoadFailure();
     } finally {
+      pending.current = null;
       setSelectingAll(false);
     }
-  }, [catalogQuery, reportLoadFailure, selectingAll]);
+  }, [catalogQuery, reportLoadFailure]);
 
   return {
     clearSelection,

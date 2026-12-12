@@ -39,12 +39,11 @@ test("old optimized photos gain a cached thumbnail that refreshes when changed",
       .webp()
       .toBuffer();
     writeFileSync(imagePath, first);
-    const thumbnail = await readOrCreateImagePreview(
-      imagePath,
-      thumbnailPath,
-      statSync(imagePath).mtimeMs,
-      "thumbnail",
-    );
+    const request = () =>
+      readOrCreateImagePreview(imagePath, thumbnailPath, statSync(imagePath).mtimeMs, "thumbnail");
+    const firstRequest = request();
+    assert.equal(request(), firstRequest);
+    const thumbnail = await firstRequest;
     assert.equal((await sharp(thumbnail).metadata()).width, 640);
     const preview = await readOrCreateImagePreview(
       imagePath,

@@ -156,6 +156,36 @@ test("stale relation saves from either endpoint cannot clear a collaborator's ch
     db.close();
   }
 });
+test("restoring a hidden relation invalidates drafts loaded while the peer was trashed", () => {
+  const { db, owner, member } = fixture();
+  try {
+    db.prepare(
+      "INSERT INTO memories(id,museum_id,title,story,created_at,updated_at) VALUES('peer',?,'Title','Story','now','now')",
+    ).run(owner.museumId);
+    manageScopedMemory(db, owner, "own", {
+      action: "relations",
+      version: 1,
+      relatedMemoryIds: ["peer"],
+    });
+    manageScopedMemory(db, owner, "peer", { action: "trash" });
+    const draft = readScopedMemory(db, member, "own");
+    assert.deepEqual(draft.relatedMemories, []);
+    manageScopedMemory(db, owner, "peer", { action: "restore" });
+    assert.throws(
+      () =>
+        manageScopedMemory(db, member, "own", {
+          action: "relations",
+          version: draft.version,
+          relatedMemoryIds: [],
+        }),
+      (e) => e instanceof ApiError && e.code === "MEMORY_VERSION_CONFLICT",
+    );
+    assert.equal(readScopedMemory(db, member, "own").relatedMemories.length, 1);
+  } finally {
+    db.close();
+  }
+});
+
 test("cross-Museum IDs and foreign relations are rejected without changing either Museum", () => {
   const { db, owner, member } = fixture();
   try {

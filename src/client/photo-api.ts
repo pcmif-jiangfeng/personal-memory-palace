@@ -117,8 +117,8 @@ export function listPhotos(
   return requestJson(photoCatalogUrl(query), { signal }, readPhotoCatalogPage);
 }
 
-export function listPhotoIds(query: PhotoCatalogQuery): Promise<string[]> {
-  return requestJson(photoCatalogUrl(query, "ids"), undefined, (value) => {
+export function listPhotoIds(query: PhotoCatalogQuery, signal?: AbortSignal): Promise<string[]> {
+  return requestJson(photoCatalogUrl(query, "ids"), { signal }, (value) => {
     const result = readRecord(value);
     return readStringArray(result.ids);
   });

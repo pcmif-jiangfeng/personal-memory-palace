@@ -5,6 +5,7 @@ import { findMemoryDetails, listActiveStages } from "@/data/memory-repository";
 import { listUploadedPhotosByIds, queryWorkspacePhotoCatalog } from "@/data/photo-repository";
 import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
+import { imageVariantUrl } from "@/components/image-variant-url";
 import { MemoryManagement } from "@/components/memory-management";
 import { listScopedTrashedLaterNotes } from "@/data/scoped-later-note";
 import { memoryPageScope } from "@/memory-page-scope";
@@ -81,7 +82,11 @@ export default async function MemoryExhibitionPage({
         </div>
         {imagePath ? (
           <figure className="exhibition-hero">
-            <img className="exhibition-image" src={imagePath} alt={memory.title} />
+            <img
+              className="exhibition-image"
+              src={imageVariantUrl(imagePath, "preview")}
+              alt={memory.title}
+            />
             <figcaption>ARCHIVE · {memory.createdAt.slice(0, 10)}</figcaption>
           </figure>
         ) : null}

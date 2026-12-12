@@ -10,6 +10,7 @@ import {
   readScopedStage,
 } from "../src/data/scoped-stage.ts";
 import { ApiError } from "../src/http/errors.ts";
+import { manageScopedMemory } from "../src/data/scoped-memory.ts";
 import { findStageByIdInDatabase } from "../src/data/memory-repository.ts";
 
 function fixture() {
@@ -44,6 +45,31 @@ function fixture() {
     foreignMuseum: museums[1].id,
   };
 }
+test("an old draft cannot undo a chapter removal after its restoration", () => {
+  const { db, owner, member } = fixture();
+  try {
+    db.prepare(
+      "INSERT INTO memories(id,museum_id,stage_id,title,story,created_at,updated_at) VALUES('m',?,'own','Title','Story','now','now')",
+    ).run(owner.museumId);
+    manageScopedStage(db, owner, "own", { action: "trash" });
+    manageScopedStage(db, owner, "own", { action: "restore" });
+    assert.throws(
+      () =>
+        manageScopedMemory(db, member, "m", {
+          action: "details",
+          version: 1,
+          title: "Old",
+          story: "Story",
+          stageId: "own",
+        }),
+      (e) => e instanceof ApiError && e.code === "MEMORY_VERSION_CONFLICT",
+    );
+    assert.equal(db.prepare("SELECT stage_id FROM memories WHERE id='m'").get()?.stage_id, null);
+  } finally {
+    db.close();
+  }
+});
+
 test("collaborator Stage lifecycle is scoped and permanent deletion is Owner-only", () => {
   const { db, owner, member } = fixture();
   try {

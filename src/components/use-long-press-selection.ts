@@ -48,6 +48,7 @@ export function useLongPressSelection({
   const exitMobileSelectionMode = useCallback(() => {
     clearLongPress();
     touchGestureRef.current = null;
+    suppressClickRef.current = false;
     selectionModeRef.current = false;
     setMobileSelectionMode(false);
     clearSelection();
@@ -66,7 +67,8 @@ export function useLongPressSelection({
   const handlePhotoPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLButtonElement>, photoId: string) => {
       lastPointerWasTouchRef.current = event.pointerType === "touch";
-      if (event.pointerType !== "touch") return;
+      suppressClickRef.current = false;
+      if (event.pointerType !== "touch" || !event.isPrimary) return;
       const tile = event.currentTarget;
       const gesture: TouchGesture = {
         pointerId: event.pointerId,
@@ -82,7 +84,7 @@ export function useLongPressSelection({
       }
       clearLongPress();
       longPressTimerRef.current = setTimeout(() => {
-        if (touchGestureRef.current !== gesture) return;
+        if (touchGestureRef.current !== gesture || !tile.isConnected) return;
         gesture.longPressed = true;
         suppressClickRef.current = true;
         selectionModeRef.current = true;
@@ -120,6 +122,7 @@ export function useLongPressSelection({
 
   const finishPhotoPointer = useCallback(
     (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (touchGestureRef.current?.pointerId !== event.pointerId) return;
       clearLongPress();
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);

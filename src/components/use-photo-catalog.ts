@@ -52,6 +52,7 @@ export function usePhotoCatalog({
   pageSize?: number;
 }) {
   const initialRequest = useRef(true);
+  const active = useRef<AbortController | null>(null);
   const [photos, setPhotos] = useState(initialPhotos);
   const [nextCursor, setNextCursor] = useState(initialNextCursor);
   const [loading, setLoading] = useState(false);
@@ -71,19 +72,24 @@ export function usePhotoCatalog({
   );
 
   const loadPhotos = useCallback(
-    async (cursor: string | null, append: boolean, signal?: AbortSignal) => {
+    async (cursor: string | null, append: boolean) => {
+      active.current?.abort();
+      const controller = new AbortController();
+      active.current = controller;
+      const { signal } = controller;
       setLoading(true);
       setLoadFailed(false);
       try {
         const page = await listPhotos(createPhotoCatalogQuery(filters, cursor, pageSize), signal);
+        if (signal.aborted) return;
         setPhotos((current) => (append ? [...current, ...page.items] : page.items));
         setNextCursor(page.nextCursor);
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === "AbortError")) {
+      } catch {
+        if (!signal.aborted) {
           setLoadFailed(true);
         }
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     },
     [filters, pageSize],
@@ -92,14 +98,20 @@ export function usePhotoCatalog({
   useEffect(() => {
     if (initialRequest.current) {
       initialRequest.current = false;
-      return;
+      return () => active.current?.abort();
     }
-    const controller = new AbortController();
     setPhotos([]);
     setNextCursor(null);
-    void loadPhotos(null, false, controller.signal);
-    return () => controller.abort();
-  }, [loadPhotos]);
+    setLoading(true);
+    const timer = window.setTimeout(
+      () => void loadPhotos(null, false),
+      filters.source === "library" && filters.memoryQuery.trim() ? 220 : 0,
+    );
+    return () => {
+      window.clearTimeout(timer);
+      active.current?.abort();
+    };
+  }, [loadPhotos, filters]);
 
   const reportLoadFailure = useCallback(() => setLoadFailed(true), []);
 

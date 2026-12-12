@@ -152,6 +152,14 @@ export function manageScopedMemory(
         setMemoryPublicInDatabase(db, id, input.isPublic);
         break;
     }
+    // Hiding or restoring a peer changes the relation list in every linked editor.
+    if (input.action === "trash" || input.action === "restore") {
+      db.prepare(`UPDATE memories SET version=version+1
+        WHERE museum_id=? AND id IN (
+          SELECT related_memory_id FROM memory_relations WHERE memory_id=? AND museum_id=?
+          UNION SELECT memory_id FROM memory_relations WHERE related_memory_id=? AND museum_id=?
+        )`).run(scope.museumId, id, scope.museumId, id, scope.museumId);
+    }
     db.prepare("UPDATE memories SET last_edited_by_user_id=? WHERE id=?").run(scope.userId, id);
     if (input.action !== "details" && !guardedWrite) db.prepare("UPDATE memories SET version=version+1 WHERE id=?").run(id);
     for (const table of ["memory_images", "later_notes"])

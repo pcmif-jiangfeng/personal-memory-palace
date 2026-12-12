@@ -46,7 +46,24 @@ async function writeAtomically(filePath: string, data: Buffer): Promise<void> {
   }
 }
 
-export async function readOrCreateImagePreview(
+const pendingPreviews = new Map<string, Promise<Buffer>>();
+
+export function readOrCreateImagePreview(
+  imagePath: string,
+  previewPath: string,
+  sourceModifiedAt: number,
+  variant: ImagePreviewVariant,
+): Promise<Buffer> {
+  const key = JSON.stringify([previewPath, sourceModifiedAt]);
+  const pending = pendingPreviews.get(key);
+  if (pending) return pending;
+  const result = loadPreview(imagePath, previewPath, sourceModifiedAt, variant)
+    .finally(() => pendingPreviews.delete(key));
+  pendingPreviews.set(key, result);
+  return result;
+}
+
+async function loadPreview(
   imagePath: string,
   previewPath: string,
   sourceModifiedAt: number,

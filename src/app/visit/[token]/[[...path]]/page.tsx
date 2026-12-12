@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDatabase } from "@/data/database";
+import { galleryPageSize } from "@/data/memory-repository";
 import {
   listMuseumVisitContentInDatabase,
   readMuseumVisitMemoryInDatabase,
@@ -13,6 +14,7 @@ import { StageCarousel } from "@/components/stage-carousel";
 import { PageIntro } from "@/components/page-intro";
 import { TimeGear } from "@/components/time-gear";
 import { imageStorage } from "@/storage/local-image-storage";
+import { imageVariantUrl } from "@/components/image-variant-url";
 import { copy } from "@/i18n/zh-CN";
 
 export const dynamic = "force-dynamic";
@@ -23,11 +25,29 @@ export default async function MuseumVisitPage({
   searchParams,
 }: {
   params: Promise<{ token: string; path?: string[] }>;
-  searchParams: Promise<{ q?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; page?: string }>;
 }) {
   const { token, path = [] } = await params;
-  const query = (await searchParams).q;
+  const { q: query, page: rawPage } = await searchParams;
+  const requested = Number(rawPage);
+  const page =
+    Number.isInteger(requested) &&
+    requested > 0 &&
+    Number.isSafeInteger(requested * galleryPageSize)
+      ? requested
+      : 1;
+  const offset = (page - 1) * galleryPageSize;
   const q = typeof query === "string" ? query.trim().slice(0, 200) : "";
+  function pagination(hasNext: boolean) {
+    const href = (n: number) => `?page=${n}${q ? "&q=" + encodeURIComponent(q) : ""}#collection`;
+    if (page === 1 && !hasNext) return null;
+    return (
+      <nav className="section-heading" aria-label="记忆翻页">
+        {page > 1 && <Link href={href(page - 1)}>上一页</Link>}
+        {hasNext && <Link href={href(page + 1)}>下一页</Link>}
+      </nav>
+    );
+  }
   if (path.length) {
     if (path.length !== 2) notFound();
     const [section, id] = path;
@@ -45,27 +65,28 @@ export default async function MuseumVisitPage({
       );
     }
     if (section !== "stages") notFound();
-    const content = listMuseumVisitContentInDatabase(getDatabase(), token);
+    const content = listMuseumVisitContentInDatabase(getDatabase(), token, "", offset, id);
     if (!content) notFound();
     const base = museumVisitPath(token);
     const stage = content.stages.find((stage) => stage.id === id);
     if (!stage) notFound();
-    const memories = content.memories.filter((memory) => memory.stageId === id);
+    const memories = content.memories;
     return (
       <section className="stage-view section-shell">
         <Link href={base}>{copy.museumShare.back}</Link>
         <header className="stage-view-header">
           <PageIntro title={stage.title} description={stage.description} />
         </header>
-        <div className="memory-grid">
+        <div className="memory-grid" id="collection">
           {memories.map((memory) => (
             <MemoryCard key={memory.id} memory={memory} museumShareToken={token} />
           ))}
         </div>
+        {pagination(content.hasNext)}
       </section>
     );
   }
-  const content = listMuseumVisitContentInDatabase(getDatabase(), token, q);
+  const content = listMuseumVisitContentInDatabase(getDatabase(), token, q, offset);
   if (!content) notFound();
   const base = museumVisitPath(token);
   const featured = content.memories.find((memory) => memory.coverKey);
@@ -85,7 +106,11 @@ export default async function MuseumVisitPage({
         {featured?.coverKey ? (
           <Link className="museum-hero-art" href={museumVisitPath(token, "memories", featured.id)}>
             <img
-              src={museumVisitImageUrl(imageStorage.resolve(featured.coverKey).publicPath, token)}
+              src={imageVariantUrl(
+                museumVisitImageUrl(imageStorage.resolve(featured.coverKey).publicPath, token),
+                "preview",
+              )}
+              fetchPriority="high"
               alt=""
             />
             <span>
@@ -121,7 +146,7 @@ export default async function MuseumVisitPage({
           ))}
         </StageCarousel>
       </section>
-      <section className="section-shell collection-section">
+      <section className="section-shell collection-section" id="collection">
         <form action={base} id="visit-search" className="search-form">
           <label htmlFor="museum-visit-query">{copy.museumShare.search}</label>
           <input id="museum-visit-query" type="search" name="q" defaultValue={q} maxLength={200} />
@@ -135,6 +160,7 @@ export default async function MuseumVisitPage({
           ))}
         </div>
         {!content.memories.length ? <p className="quiet-empty">{copy.museumShare.empty}</p> : null}
+        {pagination(content.hasNext)}
       </section>
     </>
   );

@@ -11,6 +11,7 @@ import {
 } from "@/data/memory-repository";
 import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
+import { imageVariantUrl } from "@/components/image-variant-url";
 import { TimeGear } from "@/components/time-gear";
 import { memoryPageScope } from "@/memory-page-scope";
 import { unstable_rethrow, notFound } from "next/navigation";
@@ -65,7 +66,11 @@ export default async function LifeGalleryPage({
             className="museum-hero-art"
             href={`/memories/${featured.id}${scope ? `?museumId=${encodeURIComponent(scope.museumId)}` : ""}`}
           >
-            <img src={imageStorage.resolve(featured.coverKey).publicPath} alt="" />
+            <img
+              src={imageVariantUrl(imageStorage.resolve(featured.coverKey).publicPath, "preview")}
+              alt=""
+              fetchPriority="high"
+            />
             <span>
               <small>NOW EXHIBITING</small>
               {featured.title}

@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import { writeFileSync } from "node:fs";
+import sharp from "sharp";
+
+export async function verifyGallery({ db, directory, museumId, origin, url, key, cookie }) {
+  const { chromium } = await import(process.env.PALACE_TEST_PLAYWRIGHT);
+  const browser = await chromium.launch({ executablePath: process.env.PALACE_TEST_CHROME });
+  try {
+    const pixels = Buffer.alloc(2048 * 1248 * 3);
+    for (let i = 0; i < pixels.length; i++) pixels[i] = ((i * 17) ^ (i >> 9)) & 255;
+    writeFileSync(
+      path.join(directory, "images", key),
+      await sharp(pixels, { raw: { width: 2048, height: 1248, channels: 3 } })
+        .webp()
+        .toBuffer(),
+    );
+    const insert = db.prepare(
+      "INSERT INTO memories(id,museum_id,stage_id,title,story,created_at,updated_at) VALUES(?,?,'a-stage',?,?,'before','before')",
+    );
+    for (let i = 0; i < 119; i++)
+      insert.run("bench-" + i, museumId, "Trip " + i, "Travel ".repeat(400));
+    const page = await browser.newPage({
+      viewport: { width: 375, height: 812 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(origin + url, { waitUntil: "networkidle" });
+    const stats = await page.evaluate(() => ({
+      cards: document.querySelectorAll(".memory-card").length,
+      nodes: document.getElementsByTagName("*").length,
+      htmlBytes: performance.getEntriesByType("navigation")[0].decodedBodySize,
+      mediaBytes: performance
+        .getEntriesByType("resource")
+        .filter((r) => r.name.includes("/media/"))
+        .reduce((n, r) => n + r.decodedBodySize, 0),
+      overflow: document.documentElement.scrollWidth > innerWidth,
+    }));
+    console.log("Mobile gallery", stats);
+    assert.equal(stats.overflow, false);
+    assert.equal(stats.cards, 24);
+    await page.goto(origin + url + "?q=Trip", { waitUntil: "networkidle" });
+    await page.getByText("下一页", { exact: true }).click();
+    await page.waitForURL(/page=2/);
+    assert.equal(new URL(page.url()).searchParams.get("q"), "Trip");
+    assert.equal(await page.locator(".memory-card").count(), 24);
+    await page.goto(origin + url + "/stages/a-stage?page=5");
+    assert.equal(await page.locator(".memory-card").count(), 24);
+    await page.goto(origin + url + "/memories/a-memory", { waitUntil: "networkidle" });
+    const hero = page.locator(".exhibition-hero img");
+    assert.equal(
+      new URL(await hero.evaluate((img) => img.currentSrc)).searchParams.get("variant"),
+      "preview",
+    );
+    await page.locator(".photo-viewer-trigger").first().tap();
+    await page.locator(".photo-viewer-image").waitFor();
+    assert.equal(
+      await page.locator(".photo-viewer-image").evaluate((img) => img.naturalWidth),
+      2048,
+    );
+    await page.locator(".photo-viewer-close").tap();
+    await page.locator(".photo-viewer").waitFor({ state: "detached" });
+    await page
+      .context()
+      .addCookies([{ name: "memory_palace_user", value: cookie.split("=")[1], url: origin }]);
+    await page.goto(origin + "/workspace?museumId=" + museumId, { waitUntil: "networkidle" });
+    const tile = page.locator(".photo-tile-select").first();
+    await tile.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const target = await tile.boundingBox();
+    assert.ok(
+      await tile.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }),
+      "Touch target is outside the visible tile",
+    );
+    assert.ok(target);
+    const touch = await page.context().newCDPSession(page);
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: target.x + target.width / 2, y: target.y + target.height / 2 }],
+    });
+    await page.locator(".photo-tile.is-selected").first().waitFor({ timeout: 4000 });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    assert.ok((await page.locator(".photo-tile-delete").first().boundingBox()).height >= 44);
+    let release;
+    const delayed = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/photos?*selection=ids*", async (route) => {
+      await delayed;
+      await route.continue().catch(() => {});
+    });
+    const pending = page.waitForRequest((req) => req.url().includes("selection=ids"), {
+      timeout: 4000,
+    });
+    await page.getByRole("button", { name: "全选当前筛选结果" }).tap();
+    const request = await pending;
+    const aborted = page.waitForEvent("requestfailed", {
+      predicate: (failed) => failed === request,
+      timeout: 4000,
+    });
+    await page.getByRole("button", { name: "取消选择", exact: true }).tap();
+    release();
+    await aborted;
+    assert.equal(await page.locator(".photo-tile.is-selected").count(), 0);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+      false,
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    db.prepare("DELETE FROM memories WHERE museum_id=? AND id LIKE 'bench-%'").run(museumId);
+  }
+}

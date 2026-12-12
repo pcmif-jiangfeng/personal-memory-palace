@@ -535,16 +535,21 @@ export function recallInMuseum(database: ReturnType<typeof getDatabase>, museumI
   return row ? mapMemory(readMemorySummaryRow(row)) : null;
 }
 
-export function galleryOverview(database: ReturnType<typeof getDatabase>, museumId: string) {
+export function galleryOverview(database: ReturnType<typeof getDatabase>, museumId: string, publicOnly = false) {
   const rows = database
     .prepare(
-      `SELECT m.id,m.title,m.stage_id,p.optimized_storage_key AS cover
-    FROM memories m LEFT JOIN memory_images i ON i.memory_id=m.id AND i.museum_id=m.museum_id AND i.is_cover=1
-    LEFT JOIN uploaded_photos p ON p.optimized_storage_key=i.storage_key AND p.museum_id=m.museum_id AND p.trashed_at IS NULL
-    WHERE m.museum_id=? AND m.trashed_at IS NULL ORDER BY m.created_at DESC,m.id DESC`,
+      `SELECT memories.id,memories.title,memories.stage_id,p.optimized_storage_key AS cover
+    FROM memories
+    LEFT JOIN stages ON stages.id=memories.stage_id AND stages.museum_id=memories.museum_id
+    LEFT JOIN memory_images i ON i.memory_id=memories.id AND i.museum_id=memories.museum_id AND i.is_cover=1
+    LEFT JOIN uploaded_photos p ON p.optimized_storage_key=i.storage_key AND p.museum_id=memories.museum_id AND p.trashed_at IS NULL
+    WHERE memories.museum_id=? AND memories.trashed_at IS NULL
+      ${publicOnly ? `AND ${publicMemoryPredicate}` : ""}
+    ORDER BY memories.created_at DESC,memories.id DESC`,
     )
     .iterate(museumId);
-  const stages = listStagesInMuseumInDatabase(database, museumId).map((stage) => ({
+  const recallMemoryIds: string[] = [];
+  const stages = listStagesInMuseumInDatabase(database, museumId, false, undefined, publicOnly).map((stage) => ({
     ...stage,
     memoryCount: 0,
     previewImageKeys: [] as string[],
@@ -552,6 +557,7 @@ export function galleryOverview(database: ReturnType<typeof getDatabase>, museum
   const byId = new Map(stages.map((stage) => [stage.id, stage]));
   let featured: { id: string; title: string; coverKey: string } | null = null;
   for (const row of rows) {
+    if (publicOnly) recallMemoryIds.push(readString(row, "id"));
     const coverKey = readNullableString(row, "cover");
     if (!featured && coverKey)
       featured = { id: readString(row, "id"), title: readString(row, "title"), coverKey };
@@ -560,7 +566,7 @@ export function galleryOverview(database: ReturnType<typeof getDatabase>, museum
     stage.memoryCount++;
     if (coverKey && stage.previewImageKeys.length < 3) stage.previewImageKeys.push(coverKey);
   }
-  return { stages, featured };
+  return { stages, featured, recallMemoryIds };
 }
 
 export function listMemorySummariesInMuseumInDatabase(

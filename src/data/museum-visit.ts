@@ -6,7 +6,8 @@ import { readString } from "./row-readers.ts";
 import {
   findMemoryDetailsInDatabase,
   listMemorySummariesInMuseumInDatabase,
-  listStagesInMuseumInDatabase,
+  galleryOverview,
+  galleryPageSize,
 } from "./memory-repository.ts";
 import { isPublicImageAccessibleInDatabase } from "./publication-repository.ts";
 
@@ -40,30 +41,28 @@ function withoutMemberIdentity<
   };
 }
 
-export function listMuseumVisitContentInDatabase(db: DatabaseSync, token: string, query = "") {
+export function listMuseumVisitContentInDatabase(
+  db: DatabaseSync,
+  token: string,
+  query = "",
+  offset = 0,
+  stageId?: string,
+) {
   const museum = readMuseumVisitInDatabase(db, token);
   if (!museum) return null;
-  const memories = listMemorySummariesInMuseumInDatabase(db, museum.id, false, query, { publicOnly: true }).map(
-    withoutMemberIdentity,
-  );
-  // Shelf counts/previews use all visible memories, not the currently searched subset.
-  const shelfMemories = query
-    ? listMemorySummariesInMuseumInDatabase(db, museum.id, false, "", { publicOnly: true })
-    : memories;
-  const stages = listStagesInMuseumInDatabase(db, museum.id, false, undefined, true).map(
-    (stage) => {
-      const entries = shelfMemories.filter((memory) => memory.stageId === stage.id);
-      return {
-        ...withoutMemberIdentity(stage),
-        memoryCount: entries.length,
-        previewImageKeys: entries
-          .map((memory) => memory.coverKey)
-          .filter((key): key is string => Boolean(key))
-          .slice(0, 3),
-      };
-    },
-  );
-  return { museum, memories, stages, recallMemoryIds: shelfMemories.map((memory) => memory.id) };
+  const rows = listMemorySummariesInMuseumInDatabase(db, museum.id, false, query, {
+    publicOnly: true,
+    offset,
+    stageId,
+  });
+  const { stages, recallMemoryIds } = galleryOverview(db, museum.id, true);
+  return {
+    museum,
+    memories: rows.slice(0, galleryPageSize).map(withoutMemberIdentity),
+    hasNext: rows.length > galleryPageSize,
+    stages: stages.map(withoutMemberIdentity),
+    recallMemoryIds,
+  };
 }
 
 export function readMuseumVisitMemoryInDatabase(db: DatabaseSync, token: string, memoryId: string) {

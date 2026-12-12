@@ -224,6 +224,26 @@
   }
   .photo-grid.is-mobile-selection .photo-tile-checkbox {
     display: grid;
+    width: 44px;
+    height: 44px;
+    top: 0;
+    left: 0;
+  }
+  .photo-tile-delete,
+  .photo-tile-footer button,
+  .selection-actions button,
+  .photo-viewer-identity button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .workspace-filters input,
+  .workspace-filters select {
+    min-width: 0;
+    font-size: 16px;
+  }
+  .photo-grid .photo-tile-select img {
+    -webkit-touch-callout: none;
+    user-select: none;
   }
   .photo-grid.is-mobile-selection .photo-tile-select {
     touch-action: none;

@@ -5,6 +5,7 @@ import { StageDeleteAction } from "@/components/stage-delete-action";
 import { listMemorySummariesInMuseumInDatabase } from "@/data/memory-repository";
 import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
+import { imageVariantUrl } from "@/components/image-variant-url";
 import { readScopedStage } from "@/data/scoped-stage";
 import { memoryPageScope } from "@/memory-page-scope";
 import { getDatabase } from "@/data/database";
@@ -30,7 +31,9 @@ export default async function StageViewPage({
   }
   if (!stage) notFound();
   const owner = Boolean(scope);
-  const memories = listMemorySummariesInMuseumInDatabase(getDatabase(), scope.museumId, false, "", { stageId: id });
+  const memories = listMemorySummariesInMuseumInDatabase(getDatabase(), scope.museumId, false, "", {
+    stageId: id,
+  });
   const coverKey = stage.coverKey ?? memories.find((memory) => memory.coverKey)?.coverKey ?? null;
 
   return (
@@ -55,7 +58,10 @@ export default async function StageViewPage({
         </div>
         {coverKey ? (
           <div className="stage-view-art">
-            <img src={imageStorage.resolve(coverKey).publicPath} alt="" />
+            <img
+              src={imageVariantUrl(imageStorage.resolve(coverKey).publicPath, "preview")}
+              alt=""
+            />
           </div>
         ) : null}
       </header>

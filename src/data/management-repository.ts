@@ -170,6 +170,7 @@ export function trashStageInDatabase(database: DatabaseSync, id: string): void {
         `
       UPDATE memories
       SET stage_id = NULL,
+          version = version + 1,
           is_public = CASE WHEN (SELECT is_public FROM stages WHERE id = ?) = 0 THEN 0 ELSE is_public END,
           updated_at = ?
       WHERE stage_id = ?

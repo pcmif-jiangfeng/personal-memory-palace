@@ -1,0 +1,4 @@
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+0,15,30,45 * * * * root /usr/bin/systemd-cat -t palace-maintenance /usr/local/sbin/palace-maintain check || logger -p daemon.err -t palace-maintenance "Site check failed"
+7 3 * * * root /usr/bin/systemd-cat -t palace-maintenance /usr/local/sbin/palace-maintain backup --maintenance || logger -p daemon.err -t palace-maintenance "Daily backup failed"

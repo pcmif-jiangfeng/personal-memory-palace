@@ -88,7 +88,7 @@ try {
   const origin = `http://127.0.0.1:${port}`;
   server = spawn(
     process.execPath,
-    ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(port)],
+    ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)],
     {
       cwd: path.resolve(import.meta.dirname, ".."),
       windowsHide: true,
@@ -146,6 +146,10 @@ try {
   assert.match(url, /^\/visit\/[A-Za-z0-9_-]{43}$/);
   assert.equal((await (await configure("POST")).json()).url, url);
   const token = url.split("/").pop();
+  if (process.env.PALACE_TEST_PLAYWRIGHT) {
+    const { verifyGallery } = await import("./verify-gallery.mjs");
+    await verifyGallery({ db, directory, museumId, origin, url, key: keys[0], cookie: cookies[0] });
+  }
   const home = await get(url);
   assert.equal(home.status, 200);
   assert.equal(home.headers.get("location"), null);
