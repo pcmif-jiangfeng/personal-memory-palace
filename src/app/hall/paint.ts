@@ -1,4 +1,4 @@
-import { gallery, type Floor, type Exhibit, type Point } from "./floor";
+import type { Floor, Exhibit, Point } from "./floor";
 
 export type Walker = Point & { direction: number; step: number };
 export type Camera = Point & { width: number; height: number };
@@ -114,15 +114,6 @@ export function createPainter(canvas: HTMLCanvasElement, floor: Floor, covers: (
     prints.forEach((_, i) => {
       if (!floor.scenery.some((item) => item.frame === i)) print(i);
     });
-    if (floor === gallery) {
-      // Flecks of sunlight on the water between the window mullions.
-      for (let i = 0; i < 19; i++) {
-        const x = 299 + ((i * 19) % 40),
-          y = 84 + ((i * 7) % 22);
-        c.fillStyle = "rgba(255,250,183," + (0.44 + 0.4 * Math.sin(seconds * 2.5 + i)) + ")";
-        c.fillRect(x, y, 2 + (i % 5), 1);
-      }
-    }
     // Late-afternoon light from the high window, before foreground objects.
     c.save();
     c.globalAlpha = 0.055 + Math.sin(seconds * 0.54) * 0.017;

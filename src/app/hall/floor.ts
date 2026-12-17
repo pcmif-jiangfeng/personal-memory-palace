@@ -22,7 +22,7 @@ const scenery: Scenery[] = [
 ];
 
 export type Exhibit = Point & { label: string; hit: Rect } & (
-    | { kind: "clock" | "desk" | "music" | "chapters" | "collection" | "ship" | "exit" }
+    | { kind: "clock" | "desk" | "music" | "chapters" | "collection" | "album" | "exit" }
     | { kind: "frame"; frame: number }
   );
 const frames = [162, 215, 425, 478];
@@ -49,8 +49,8 @@ export const atrium: Floor = {
 };
 
 export const gallery: Floor = {
-  room: "sea",
-  objects: "case",
+  room: "gallery",
+  objects: "album",
   scenery: [
     { sprite: [262, 101, 379, 223], footprint: [266, 193, 374, 224] },
     { sprite: [62, 163, 204, 257], footprint: [85, 229, 195, 255], frame: 2 },
@@ -63,7 +63,7 @@ export const gallery: Floor = {
     [451, 177, 515, 225],
   ],
   exhibits: [
-    { kind: "ship", label: "帆船展柜", x: 320, y: 249, hit: [265, 106, 375, 222] },
+    { kind: "album", label: "章节相册", x: 320, y: 249, hit: [265, 106, 375, 222] },
     { kind: "frame", frame: 0, label: "窗边相框 01", x: 160, y: 158, hit: [120, 50, 200, 122] },
     { kind: "frame", frame: 1, label: "窗边相框 02", x: 480, y: 158, hit: [440, 50, 520, 122] },
     { kind: "frame", frame: 2, label: "画架 03", x: 157, y: 273, hit: [114, 179, 200, 254] },

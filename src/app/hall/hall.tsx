@@ -96,7 +96,7 @@ function Contents({ chapter, item, museumId, memories, stages }: { item: Exhibit
           回到中央大厅 →
         </a>
       );
-    case "ship":
+    case "album":
       return (
         chapter && (
           <>
