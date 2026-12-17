@@ -207,13 +207,26 @@ function decodePhotoCursor(cursor?: string): { createdAt: string; id: string } |
   }
 }
 
-function photoCatalogFilter(query: PhotoCatalogQuery, museumId?: string) {
-  const activeReference = `EXISTS (
+const activeReference = `EXISTS (
     SELECT 1 FROM memory_images
     JOIN memories ON memories.id = memory_images.memory_id AND memories.trashed_at IS NULL
     WHERE memory_images.storage_key = uploaded_photos.optimized_storage_key
       AND memories.museum_id IS uploaded_photos.museum_id AND memory_images.museum_id IS uploaded_photos.museum_id
   )`;
+
+// Include both recent uploads and archived photos, using the workspace's definition of "unused".
+export function listStoryPhotosInDatabase(database: ReturnType<typeof getDatabase>, museumId: string) {
+  return database
+    .prepare(
+      `SELECT id, optimized_storage_key FROM uploaded_photos
+       WHERE museum_id = ? AND trashed_at IS NULL AND NOT ${activeReference}
+       ORDER BY random() LIMIT 8`,
+    )
+    .all(museumId)
+    .map((row) => ({ id: readString(row, "id"), key: readString(row, "optimized_storage_key") }));
+}
+
+function photoCatalogFilter(query: PhotoCatalogQuery, museumId?: string) {
   const libraryMember = `(used_at IS NOT NULL OR library_archived_at IS NOT NULL OR ${activeReference})`;
   const where = ["uploaded_photos.trashed_at IS NULL", query.source === "library" ? libraryMember : `NOT ${libraryMember}`];
   const parameters: Array<string | number> = [];

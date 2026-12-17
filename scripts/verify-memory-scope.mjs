@@ -580,7 +580,9 @@ try {
         else errors.push(`${message.location().url}: ${message.text()}`);
       }
     });
-    await page.goto(`${base}/workspace?museumId=${museumA}`, { waitUntil: "networkidle" });
+    await page.goto(`${base}/?museumId=${museumA}`, { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: "挑一张照片，记下一刻" }).click();
+    await page.waitForURL(`${base}/workspace?museumId=${museumA}`);
     const png = await sharp(imageData).png().toBuffer();
     const browserUpload = page.waitForResponse(
       (response) =>
@@ -605,6 +607,18 @@ try {
     assert.ok(page.url().includes(`museumId=${museumA}`));
     await page.locator(".memory-form input[name=title]").fill("Browser photo Memory");
     await page.locator(".memory-form textarea[name=story]").fill("Created from a scoped photo");
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(
+      await page.locator(".memory-form input[name=title]").inputValue(),
+      "Browser photo Memory",
+    );
+    assert.equal(
+      await page.locator(".memory-form textarea[name=story]").inputValue(),
+      "Created from a scoped photo",
+    );
+    assert.equal(await page.locator(".memory-options").evaluate((el) => el.open), false);
+    await page.locator(".memory-options summary").click();
+    await page.locator(".memory-form select[name=stageId]").waitFor();
     const browserMemorySave = page.waitForResponse(
       (response) =>
         response.url().includes("/api/memories?") && response.request().method() === "POST",
@@ -612,6 +626,12 @@ try {
     await page.locator(".memory-form button[type=submit]").click();
     assert.equal((await browserMemorySave).status(), 201);
     await page.waitForURL(/\/memories\/(?!new)/);
+    assert.equal(
+      await page.evaluate(() =>
+        Object.keys(sessionStorage).some((key) => key.startsWith("palace:new-memory:")),
+      ),
+      false,
+    );
     await page.getByRole("heading", { name: "Browser photo Memory", exact: true }).waitFor();
     assert.equal(
       await page.locator(".memory-attribution").innerText(),

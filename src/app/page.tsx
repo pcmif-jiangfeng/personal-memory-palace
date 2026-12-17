@@ -13,6 +13,8 @@ import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
 import { imageVariantUrl } from "@/components/image-variant-url";
 import { TimeGear } from "@/components/time-gear";
+import { StoryPhoto } from "@/components/story-photo";
+import { listStoryPhotosInDatabase } from "@/data/photo-repository";
 import { memoryPageScope } from "@/memory-page-scope";
 import { unstable_rethrow, notFound } from "next/navigation";
 
@@ -39,6 +41,13 @@ export default async function LifeGalleryPage({
       ? requested
       : 1;
   const { stages, featured } = galleryOverview(getDatabase(), scope.museumId);
+  const storyPhotos =
+    page === 1
+      ? listStoryPhotosInDatabase(getDatabase(), scope.museumId).map(({ id, key }) => ({
+          id,
+          src: imageVariantUrl(imageStorage.resolve(key).publicPath),
+        }))
+      : [];
   const memories = listMemorySummariesInMuseumInDatabase(getDatabase(), scope.museumId, false, "", {
     offset: (page - 1) * galleryPageSize,
   });
@@ -55,6 +64,12 @@ export default async function LifeGalleryPage({
             title={copy.gallery.title}
             description={copy.gallery.intro}
           />
+          <Link
+            className="text-link"
+            href={`/workspace?museumId=${encodeURIComponent(scope.museumId)}`}
+          >
+            {copy.gallery.startMemory}
+          </Link>
           <div className="archive-mark">
             <span>EST.</span>
             <strong>V1</strong>
@@ -80,6 +95,9 @@ export default async function LifeGalleryPage({
           <div className="museum-hero-art museum-hero-art-empty" />
         )}
       </section>
+      {storyPhotos.length > 0 && (
+        <StoryPhoto key={scope.museumId} museumId={scope.museumId} photos={storyPhotos} />
+      )}
       <section className="recall-section section-shell">
         <div>
           <p className="eyebrow">{copy.recall.eyebrow}</p>

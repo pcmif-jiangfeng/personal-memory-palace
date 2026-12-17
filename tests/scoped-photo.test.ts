@@ -5,6 +5,7 @@ import { createUserInDatabase } from "../src/data/user-repository.ts";
 import { createMuseumInDatabase } from "../src/data/museum-repository.ts";
 import {
   listMatchingPhotoIdsInDatabase,
+  listStoryPhotosInDatabase,
   queryWorkspacePhotoCatalogInDatabase,
 } from "../src/data/photo-repository.ts";
 import {
@@ -54,6 +55,38 @@ function fixture() {
     foreignMuseum: museums[1].id,
   };
 }
+test("story photos include recent and archived photos only while unused in this museum", () => {
+  const {
+    db,
+    member: { museumId },
+  } = fixture();
+  try {
+    const ids = () =>
+      listStoryPhotosInDatabase(db, museumId)
+        .map((p) => p.id)
+        .sort();
+    assert.deepEqual(ids(), ["own"]);
+    db.prepare(
+      `INSERT INTO uploaded_photos
+      (id,museum_id,original_name,mime_type,optimized_storage_key,width,height,created_at)
+      VALUES ('recent',?,'photo','image/webp',?,1,1,'now')`,
+    ).run(museumId, museumPhotoStorageKey(museumId));
+    assert.deepEqual(ids(), ["own", "recent"]);
+    db.prepare(
+      "INSERT INTO memories(id,museum_id,title,story,created_at,updated_at) VALUES ('m',?,'title','story','now','now')",
+    ).run(museumId);
+    db.exec(`INSERT INTO memory_images(id,museum_id,memory_id,storage_key,is_cover,created_at)
+      SELECT 'image',museum_id,'m',optimized_storage_key,1,'now' FROM uploaded_photos WHERE id='own'`);
+    assert.deepEqual(ids(), ["recent"]);
+    db.exec("UPDATE uploaded_photos SET trashed_at='now' WHERE id='recent'");
+    assert.deepEqual(ids(), []);
+    db.exec("UPDATE memories SET trashed_at='now' WHERE id='m'");
+    assert.deepEqual(ids(), ["own"]);
+  } finally {
+    db.close();
+  }
+});
+
 test("select all matches paged results across tied timestamps, excluding trash and other museums", () => {
   const {
     db,

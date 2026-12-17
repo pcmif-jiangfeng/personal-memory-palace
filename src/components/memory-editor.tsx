@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { parseDraft, type MemoryDraft } from "@/client/memory-draft";
+import { MEMORY_STORY_MAX_LENGTH, MEMORY_TITLE_MAX_LENGTH } from "@/domain/rules";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createMemory } from "@/client/memory-api";
@@ -15,22 +17,84 @@ interface EditorPhoto {
   src: string;
 }
 
-export function MemoryEditor({
-  photos,
-  stages,
-  memories,
-  museumId,
-}: {
+interface EditorProps {
+  draftKey: string;
   photos: EditorPhoto[];
   stages: Stage[];
   memories: Pick<MemorySummary, "id" | "title">[];
   museumId: string;
-}) {
+}
+
+const subscribe = () => () => {};
+
+export function MemoryEditor(props: EditorProps) {
+  // Wait for browser storage before accepting input so recovery cannot replace new typing.
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+  return hydrated ? <DraftEditor {...props} /> : <p>{copy.editor.loading}</p>;
+}
+
+function DraftEditor({ draftKey, photos, stages, memories, museumId }: EditorProps) {
   const router = useRouter();
-  const [coverPhotoId, setCoverPhotoId] = useState(photos[0]?.id ?? "");
-  const [relatedIds, setRelatedIds] = useState<Set<string>>(new Set());
+  const empty: MemoryDraft = {
+    title: "",
+    story: "",
+    stageId: null,
+    coverPhotoId: photos[0]?.id ?? "",
+    relatedMemoryIds: [],
+  };
+  const [initial] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem(draftKey);
+      if (!raw) return { draft: empty, notice: "" };
+      const saved = parseDraft(raw);
+      if (!saved || !photos.some((p) => p.id === saved.coverPhotoId))
+        return { draft: empty, notice: "" };
+      return {
+        draft: {
+          title: saved.title,
+          story: saved.story,
+          coverPhotoId: saved.coverPhotoId,
+          stageId: stages.some((s) => s.id === saved.stageId) ? saved.stageId : null,
+          relatedMemoryIds: saved.relatedMemoryIds.filter((id) =>
+            memories.some((m) => m.id === id),
+          ),
+        },
+        notice: copy.editor.recoveredDraft,
+      };
+    } catch {
+      return { draft: empty, notice: copy.editor.draftFailed };
+    }
+  });
+  const [draft, setDraft] = useState<MemoryDraft>(initial.draft);
+  const [notice, setNotice] = useState<string>(initial.notice);
+  const { coverPhotoId, relatedMemoryIds } = draft;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  function update(change: Partial<MemoryDraft>) {
+    const next = { ...draft, ...change };
+    setDraft(next);
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify(next));
+      setNotice(copy.editor.savedDraft);
+    } catch {
+      setNotice(copy.editor.draftFailed);
+    }
+  }
+
+  function clearDraft() {
+    try {
+      sessionStorage.removeItem(draftKey);
+      setDraft(empty);
+      setNotice("");
+    } catch {
+      setNotice(copy.editor.draftFailed);
+    }
+  }
 
   if (photos.length === 0) {
     return (
@@ -44,11 +108,10 @@ export function MemoryEditor({
   }
 
   function toggleRelated(id: string) {
-    setRelatedIds((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
+    update({
+      relatedMemoryIds: relatedMemoryIds.includes(id)
+        ? relatedMemoryIds.filter((other) => other !== id)
+        : [...relatedMemoryIds, id],
     });
   }
 
@@ -56,16 +119,12 @@ export function MemoryEditor({
     event.preventDefault();
     setSaving(true);
     setError("");
-    const form = new FormData(event.currentTarget);
     try {
       const result = await createMemory({
-        title: String(form.get("title") ?? ""),
-        story: String(form.get("story") ?? ""),
-        stageId: String(form.get("stageId") ?? "") || null,
+        ...draft,
         photoIds: photos.map((photo) => photo.id),
-        coverPhotoId,
-        relatedMemoryIds: [...relatedIds],
       });
+      clearDraft();
       router.push(memoryMuseumUrl(`/memories/${result.id}`, museumId));
       router.refresh();
     } catch {
@@ -76,7 +135,7 @@ export function MemoryEditor({
 
   return (
     <form className="memory-form" onSubmit={submit}>
-      <fieldset>
+      <fieldset disabled={saving}>
         <legend>{copy.editor.photos}</legend>
         <p className="field-help">{copy.editor.cover}</p>
         <div className="editor-photo-grid">
@@ -92,7 +151,7 @@ export function MemoryEditor({
                   name="cover"
                   value={photo.id}
                   checked={coverPhotoId === photo.id}
-                  onChange={() => setCoverPhotoId(photo.id)}
+                  onChange={() => update({ coverPhotoId: photo.id })}
                 />
                 {copy.editor.cover}
               </span>
@@ -102,49 +161,88 @@ export function MemoryEditor({
       </fieldset>
       <label className="form-field">
         <span>{copy.editor.memoryTitle}</span>
-        <input name="title" required maxLength={120} />
+        <input
+          name="title"
+          required
+          maxLength={MEMORY_TITLE_MAX_LENGTH}
+          disabled={saving}
+          value={draft.title}
+          onChange={(event) => update({ title: event.target.value })}
+        />
       </label>
       <label className="form-field">
         <span>{copy.editor.story}</span>
         <small>{copy.editor.storyHint}</small>
-        <textarea name="story" required rows={10} />
+        <textarea
+          name="story"
+          required
+          rows={4}
+          maxLength={MEMORY_STORY_MAX_LENGTH}
+          disabled={saving}
+          placeholder={copy.editor.storyPlaceholder}
+          value={draft.story}
+          onChange={(event) => update({ story: event.target.value })}
+        />
       </label>
-      <label className="form-field">
-        <span>{copy.editor.stage}</span>
-        <select name="stageId" defaultValue="">
-          <option value="">{copy.editor.uncategorized}</option>
-          {stages.map((stage) => (
-            <option key={stage.id} value={stage.id}>
-              {stage.title}
-            </option>
-          ))}
-        </select>
-        <small>
-          <Link href={memoryMuseumUrl("/stages", museumId)} target="_blank">
-            {copy.editor.manageStages}
-          </Link>{" "}
-          {copy.editor.manageStagesHint}
-        </small>
-      </label>
-      <fieldset>
-        <legend>{copy.editor.related}</legend>
-        {memories.length === 0 ? (
-          <p className="field-help">{copy.editor.noRelated}</p>
-        ) : (
-          <div className="relation-list">
-            {memories.map((memory) => (
-              <label key={memory.id} className="check-row">
-                <input
-                  type="checkbox"
-                  checked={relatedIds.has(memory.id)}
-                  onChange={() => toggleRelated(memory.id)}
-                />
-                {memory.title}
-              </label>
+      {notice && (
+        <div className="draft-notice">
+          <small role="status">{notice}</small>
+          <button
+            type="button"
+            className="text-button"
+            disabled={saving}
+            onClick={() => {
+              if (window.confirm(copy.editor.discardConfirm)) clearDraft();
+            }}
+          >
+            {copy.editor.discardDraft}
+          </button>
+        </div>
+      )}
+      <details className="memory-options">
+        <summary>{copy.editor.more}</summary>
+        <label className="form-field">
+          <span>{copy.editor.stage}</span>
+          <select
+            name="stageId"
+            disabled={saving}
+            value={draft.stageId ?? ""}
+            onChange={(event) => update({ stageId: event.target.value || null })}
+          >
+            <option value="">{copy.editor.uncategorized}</option>
+            {stages.map((stage) => (
+              <option key={stage.id} value={stage.id}>
+                {stage.title}
+              </option>
             ))}
-          </div>
-        )}
-      </fieldset>
+          </select>
+          <small>
+            <Link href={memoryMuseumUrl("/stages", museumId)} target="_blank">
+              {copy.editor.manageStages}
+            </Link>{" "}
+            {copy.editor.manageStagesHint}
+          </small>
+        </label>
+        <fieldset disabled={saving}>
+          <legend>{copy.editor.related}</legend>
+          {memories.length === 0 ? (
+            <p className="field-help">{copy.editor.noRelated}</p>
+          ) : (
+            <div className="relation-list">
+              {memories.map((memory) => (
+                <label key={memory.id} className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={relatedMemoryIds.includes(memory.id)}
+                    onChange={() => toggleRelated(memory.id)}
+                  />
+                  {memory.title}
+                </label>
+              ))}
+            </div>
+          )}
+        </fieldset>
+      </details>
       {error ? (
         <p className="form-error" role="alert">
           {error}

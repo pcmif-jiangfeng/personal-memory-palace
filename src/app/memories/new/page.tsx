@@ -1,4 +1,5 @@
 import { MemoryEditor } from "@/components/memory-editor";
+import { memoryDraftKey } from "@/client/memory-draft";
 import { PageIntro } from "@/components/page-intro";
 import { listActiveStages } from "@/data/memory-repository";
 import { listMemoryChoices } from "@/data/memory-repository";
@@ -34,10 +35,17 @@ export default async function MemoryEditorPage({
     name: photo.originalName,
     src: imageStorage.resolve(photo.optimizedStorageKey).publicPath,
   }));
+  const draftKey = memoryDraftKey(
+    scope.userId,
+    scope.museumId,
+    photos.map((photo) => photo.id),
+  );
   return (
     <section className="section-shell skeleton-page">
       <PageIntro title={copy.editor.title} description={copy.editor.description} />
       <MemoryEditor
+        key={draftKey}
+        draftKey={draftKey}
         museumId={scope.museumId}
         photos={photos}
         stages={listActiveStages(false, scope.museumId)}

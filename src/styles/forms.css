@@ -9,6 +9,23 @@
   padding: 0;
   border: 0;
 }
+.memory-options summary {
+  cursor: pointer;
+  padding-block: 0.75rem;
+  color: var(--accent);
+}
+.memory-options .form-field {
+  display: block;
+  margin-block: 1rem 1.5rem;
+}
+.draft-notice {
+  display: flex;
+  gap: 0.6rem 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+}
 .memory-form legend,
 .form-field > span {
   display: block;

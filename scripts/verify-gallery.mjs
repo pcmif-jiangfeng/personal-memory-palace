@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { writeFileSync } from "node:fs";
 import sharp from "sharp";
+import { museumPhotoStorageKey } from "../src/data/photo-access.ts";
 
 export async function verifyGallery({ db, directory, museumId, origin, url, key, cookie }) {
   const { chromium } = await import(process.env.PALACE_TEST_PLAYWRIGHT);
@@ -109,6 +110,55 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
       false,
+    );
+    const home = origin + "/?museumId=" + museumId;
+    const prompt = page.locator(".story-photo");
+    await page.goto(home, { waitUntil: "networkidle" });
+    assert.equal(await prompt.count(), 0);
+    for (const id of ["untold-1", "untold-2"]) {
+      const storageKey = museumPhotoStorageKey(museumId);
+      writeFileSync(
+        path.join(directory, "images", storageKey),
+        await sharp({ create: { width: 64, height: 64, channels: 3, background: "#a98658" } })
+          .webp()
+          .toBuffer(),
+      );
+      db.prepare(
+        "INSERT INTO uploaded_photos(id,museum_id,original_name,mime_type,optimized_storage_key,width,height,created_at) VALUES (?,?,'untold','image/webp',?,64,64,'now')",
+      ).run(id, museumId, storageKey);
+    }
+    await page.goto(origin + url, { waitUntil: "networkidle" });
+    assert.equal(await prompt.count(), 0);
+    await page.goto(home, { waitUntil: "networkidle" });
+    await prompt.scrollIntoViewIfNeeded();
+    const write = prompt.getByRole("link", { name: "写下这段记忆" });
+    const first = await write.getAttribute("href");
+    await prompt.getByText("换一张照片").tap();
+    assert.notEqual(await write.getAttribute("href"), first);
+    await prompt.getByText("暂时跳过").tap();
+    assert.equal(await prompt.count(), 0);
+    await page.reload({ waitUntil: "networkidle" });
+    await prompt.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelector(".story-print img")?.naturalWidth > 0);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+      false,
+    );
+    await write.tap();
+    await page.locator(".memory-form").waitFor();
+    const selected = new URL(page.url()).searchParams.get("photos");
+    assert.ok(["untold-1", "untold-2"].includes(selected));
+    assert.equal(new URL(page.url()).searchParams.get("museumId"), museumId);
+    assert.equal(await page.locator(".editor-photo").count(), 1);
+    await page.locator(".memory-form input[name=title]").fill("雨天");
+    await page.locator(".memory-form textarea").fill("雨停了。");
+    await page.locator(".memory-form button[type=submit]").tap();
+    await page.waitForURL(/\/memories\/(?!new)/, { timeout: 8000 });
+    await page.goto(home, { waitUntil: "networkidle" });
+    assert.equal(await prompt.getByText("换一张照片").count(), 0);
+    assert.ok(!(await write.getAttribute("href")).includes(selected));
+    console.log(
+      "PASS mobile story photo, switch, skip, member-only scope and exclusion after save",
     );
     assert.deepEqual(errors, []);
   } finally {

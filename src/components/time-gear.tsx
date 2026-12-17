@@ -84,7 +84,7 @@ export function TimeGear({
           <strong>{copy.recall.emptyTitle}</strong>
           <p>{copy.recall.emptyDescription}</p>
           {!museumVisit && (
-            <Link href={memoryMuseumUrl("/memories/new", museumId)}>{copy.recall.createFirst}</Link>
+            <Link href={memoryMuseumUrl("/workspace", museumId)}>{copy.recall.createFirst}</Link>
           )}
         </div>
       ) : null}

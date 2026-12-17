@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { requestJson } from "@/client/http-client";
+import { clearMemoryDrafts } from "@/client/memory-draft";
 
 export function UserLogoutButton({
   label = "登出账号",
@@ -22,6 +23,7 @@ export function UserLogoutButton({
         }
         return true;
       });
+      clearMemoryDrafts();
       router.replace("/account/login");
       router.refresh();
     } catch {
