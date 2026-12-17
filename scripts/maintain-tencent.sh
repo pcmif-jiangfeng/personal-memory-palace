@@ -23,7 +23,8 @@ for dir in "$data" "$root/backups"; do
   [[ $used =~ ^[0-9]+$ && $used -lt 85 ]] || { echo "Disk warning $dir: $used%" >&2; exit 1; }
 done
 if [[ ${1:-} == check ]]; then
-  if [[ -d $daily && -n $(find "$daily" -mindepth 2 -maxdepth 2 -name verified.json -type f -mmin -2160 -print -quit) ]]; then
+  if [[ -d $daily && ! -L $daily ]] && docker run --rm --network none --entrypoint node \
+    -v "$daily:/daily:ro" "$(docker inspect -f '{{.Image}}' "$container")" /app/maintenance/maintenance.ts check; then
     echo 'Site, disk and last backup OK.'
     exit 0
   fi

@@ -32,6 +32,7 @@ for failure in disk snapshot verify success; do
       start) echo true > "$fixture/running" ;;
       run)
         case "$*" in
+          *"/maintenance.ts check") [[ -n $(find "$fixture/backups/daily" -name verified.json -mmin -2160 -print -quit) ]] ;;
           *" snapshot --quiesced") [[ $failure != snapshot && $(cat "$fixture/running") == false ]] ;;
           *" verify") [[ $failure != verify && $(cat "$fixture/running") == true ]] ;;
           *) return 0 ;;

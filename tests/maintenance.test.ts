@@ -4,7 +4,29 @@ import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, utimes } from "node:f
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { initializeDatabase } from "../src/data/database.ts";
-import { snapshot, verifySnapshot, retention, prunePreviews } from "../scripts/maintenance.ts";
+import {
+  snapshot,
+  verifySnapshot,
+  retention,
+  prunePreviews,
+  hasRecentBackup,
+} from "../scripts/maintenance.ts";
+
+test("daily check rejects stale markers and missing or empty backup files", async (t) => {
+  const { root, source, config } = await fixture(t);
+  const batch = path.join(root, "daily-12345678");
+  await snapshot(source, config, batch);
+  await verifySnapshot(batch);
+  const marker = path.join(batch, "verified.json");
+  const { name } = JSON.parse(await readFile(marker, "utf8"));
+  await utimes(marker, 100, 100);
+  assert.equal(await hasRecentBackup(root, 100000), true);
+  assert.equal(await hasRecentBackup(root, 100000 + 36 * 3600000), false);
+  await writeFile(path.join(batch, name, "config", "app.env"), "");
+  assert.equal(await hasRecentBackup(root, 100000), false);
+  await writeFile(marker, "{");
+  assert.equal(await hasRecentBackup(root, 100000), false);
+});
 
 async function fixture(t: test.TestContext) {
   const root = await mkdtemp(path.join(tmpdir(), "palace-maintenance-"));

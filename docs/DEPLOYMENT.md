@@ -1,5 +1,11 @@
 # Personal Memory Palace 腾讯云单机部署
 
+## 本地打包后上传
+
+服务器访问 GitHub 不稳定时，在本地项目根目录运行 `pnpm package:tencent`。它只打包 HEAD 中构建和运维所需的文件，部署路径中存在未提交修改时会停止。输出包含提交号、压缩包路径和 SHA-256。默认放在项目上一级目录，也可执行 `pnpm package:tencent D:/` 指定已有目录。同名文件不会被覆盖。
+
+通过终端文件管理上传到服务器后，先运行 `sha256sum 文件路径` 并与本地输出逐字核对。仅在一致时解压到新的空发布目录，确认根目录包含 Dockerfile、scripts 和 src。压缩包没有 Git 元数据，以下更新步骤中的 Git 检查由本地提交号及文件校验代替。镜像构建仍需能获取基础镜像和依赖。
+
 ## 已有网站更新
 
 适用 Ubuntu、Docker、SQLite 单实例。只处理已完成多人协作迁移、迁移记录连续至 36、37 或 38 的站点。更早版本先按[协作迁移说明](COLLABORATION_OPERATIONS.md)在副本上核实归属、权限和额度。旧单馆长数据另见[归属迁移](PRODUCTION_OWNER_MIGRATION_RUNBOOK.md)。

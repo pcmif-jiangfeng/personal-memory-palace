@@ -68,9 +68,7 @@ export async function prunePreviews(root: string, now = Date.now()) {
   return count;
 }
 
-// Only this job's verified batches qualify. Keep at least two, even after long outages.
-export async function retention(root: string, keepDays: number, apply = false, now = Date.now()) {
-  if (!Number.isSafeInteger(keepDays) || keepDays < 1) throw new Error("Invalid retention period");
+async function verifiedBatches(root: string) {
   const verified = [];
   for (const entry of await readdir(root, { withFileTypes: true })) {
     if (!entry.isDirectory() || !/^daily-[A-Za-z0-9]{8}$/.test(entry.name)) continue;
@@ -79,15 +77,30 @@ export async function retention(root: string, keepDays: number, apply = false, n
       const marker = path.join(dir, "verified.json");
       const info = await lstat(marker);
       if (!info.isFile()) continue;
-      const { name } = JSON.parse(await readFile(marker, "utf8"));
-      if (!/^backup-\d{8}-\d{6}$/.test(name)) continue;
-      if (!(await lstat(path.join(dir, name, "database", "palace.sqlite"))).isFile()) continue;
+      const name = JSON.parse(await readFile(marker, "utf8"))?.name;
+      if (typeof name !== "string" || !/^backup-\d{8}-\d{6}$/.test(name)) continue;
+      const backup = path.join(dir, name);
+      if (!(await lstat(backup)).isDirectory()) continue;
+      const database = await lstat(path.join(backup, "database", "palace.sqlite"));
+      const config = await lstat(path.join(backup, "config", "app.env"));
+      if (!database.isFile() || !database.size || !config.isFile() || !config.size) continue;
       verified.push({ dir, time: info.mtimeMs });
     } catch (error) {
+      if (error instanceof SyntaxError) continue;
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
   }
-  const expired = verified
+  return verified;
+}
+
+export async function hasRecentBackup(root: string, now = Date.now()) {
+  return (await verifiedBatches(root)).some(({ time }) => time <= now && now - time < 1.5 * day);
+}
+
+// Only this job's verified batches qualify. Keep at least two, even after long outages.
+export async function retention(root: string, keepDays: number, apply = false, now = Date.now()) {
+  if (!Number.isSafeInteger(keepDays) || keepDays < 1) throw new Error("Invalid retention period");
+  const expired = (await verifiedBatches(root))
     .sort((a, b) => b.time - a.time)
     .slice(2)
     .filter((item) => now - item.time > keepDays * day);
@@ -103,6 +116,9 @@ export async function retention(root: string, keepDays: number, apply = false, n
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   switch (process.argv[2]) {
+    case "check":
+      if (!(await hasRecentBackup("/daily"))) process.exitCode = 1;
+      break;
     case "snapshot":
       if (process.argv[3] !== "--quiesced") throw new Error("Stop writers before snapshot");
       await snapshot("/source", "/config/app.env", "/batch");
