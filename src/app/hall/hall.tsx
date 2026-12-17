@@ -4,8 +4,8 @@ import Link from "next/link";
 import { imageVariantUrl } from "@/components/image-variant-url";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { recallMemory } from "@/client/memory-api";
-import { collectionUrl, exhibitionUrl, hallUrl } from "@/domain/gallery-links";
+import { recallMemory, recallVisitMemory } from "@/client/memory-api";
+import { tourLinks, hallUrl, type TourScope } from "@/domain/gallery-links";
 import { atrium, gallery, roomFloor, unfiledId, type Point, type Exhibit } from "./floor";
 import { warmGallery } from "./paint";
 import { savePosition, walk } from "./walk";
@@ -13,9 +13,9 @@ import { Album, Chapters, visitKey, type Chapter, type Stage } from "./directory
 
 type Memory = { id: string; title: string; story: string; photo?: string | null };
 type HallProps = {
-  userId: string;
+  visitorKey: string;
   chapter?: Chapter;
-  museumId: string;
+  scope: TourScope;
   name: string;
   memories: Memory[];
   stages: Stage[];
@@ -26,11 +26,11 @@ function roomKey(key: string, room: number) {
   return room > 1 ? key + ":room:" + room : key;
 }
 
-function Clock({ museumId, memories }: Pick<HallProps, "museumId" | "memories">) {
+function Clock({ scope, memories }: Pick<HallProps, "scope" | "memories">) {
   const [result, setResult] = useState<Memory | null | "error">();
   useEffect(() => {
     let active = true;
-    recallMemory(museumId)
+    (scope.token !== undefined ? recallVisitMemory(scope.token) : recallMemory(scope.museumId))
       .then((memory) => {
         if (active) setResult(memory);
       })
@@ -40,13 +40,18 @@ function Clock({ museumId, memories }: Pick<HallProps, "museumId" | "memories">)
     return () => {
       active = false;
     };
-  }, [museumId]);
+  }, [scope]);
   if (result === undefined) return <p role="status">正在翻找回忆…</p>;
   if (result === "error") return <p role="alert">暂时没能取出记忆，请稍后再试。</p>;
-  if (!result) return <p>齿轮还在等第一段记忆。去左边的书桌，挑一张照片吧。</p>;
+  if (!result)
+    return (
+      <p>
+        {scope.token ? "还没有展出的记忆。" : "齿轮还在等第一段记忆。去左边的书桌，挑一张照片吧。"}
+      </p>
+    );
   return (
     <Reading
-      museumId={museumId}
+      scope={scope}
       memory={{ ...result, photo: memories.find((m) => m.id === result.id)?.photo }}
     />
   );
@@ -54,11 +59,11 @@ function Clock({ museumId, memories }: Pick<HallProps, "museumId" | "memories">)
 
 function Reading({
   memory,
-  museumId,
+  scope,
   date,
 }: {
   memory: Memory;
-  museumId: string;
+  scope: TourScope;
   date?: string | null;
 }) {
   return (
@@ -73,7 +78,7 @@ function Reading({
       <h3>{memory.title}</h3>
       {date && <time dateTime={date}>{date}</time>}
       <p>{memory.story.length > 160 ? memory.story.slice(0, 160) + "…" : memory.story}</p>
-      <a className="hall-action" href={exhibitionUrl(museumId, memory.id)}>
+      <a className="hall-action" href={tourLinks(scope).memory(memory.id)}>
         阅读完整记忆 →
       </a>
     </>
@@ -83,21 +88,31 @@ function Reading({
 function Contents({
   chapter,
   item,
-  museumId,
+  scope,
   memories,
   onSelect,
   onClose,
 }: { item: Exhibit; onSelect: (index: number) => void; onClose: () => void } & HallProps) {
-  const query = "?museumId=" + encodeURIComponent(museumId);
-  const workspace = (
-    <a className="hall-action" href={"/workspace" + query}>
-      去整理台选照片 →
-    </a>
-  );
+  const links = tourLinks(scope);
+  const workspace =
+    scope.token !== undefined ? null : (
+      <a className="hall-action" href={"/workspace?museumId=" + encodeURIComponent(scope.museumId)}>
+        去整理台选照片 →
+      </a>
+    );
   switch (item.kind) {
     case "clock":
-      return <Clock museumId={museumId} memories={memories} />;
+      return <Clock scope={scope} memories={memories} />;
     case "desk":
+      if (scope.token)
+        return (
+          <>
+            <p>翻开桌上的馆藏目录，寻找想读的记忆。</p>
+            <a className="hall-action" href={links.collection}>
+              浏览全部馆藏 →
+            </a>
+          </>
+        );
       return (
         <>
           <p>摊开的本子上，留着一张空白的纸。</p>
@@ -123,26 +138,26 @@ function Contents({
       );
     case "exit":
       return (
-        <Link prefetch={false} className="hall-action" href={"/hall" + query}>
+        <Link prefetch={false} className="hall-action" href={hallUrl(scope)}>
           回到中央大厅 →
         </Link>
       );
     case "album":
-      return chapter && <Album chapter={chapter} museumId={museumId} onSelect={onSelect} />;
+      return chapter && <Album chapter={chapter} scope={scope} onSelect={onSelect} />;
     case "collection":
       return (
         <>
           {memories.length ? (
             memories.map((m) => (
-              <a className="hall-row" key={m.id} href={exhibitionUrl(museumId, m.id)}>
+              <a className="hall-row" key={m.id} href={links.memory(m.id)}>
                 {m.title} ↗
               </a>
             ))
           ) : (
-            <p>这里会陈列你写下的记忆。</p>
+            <p>{scope.token ? "这里还没有展出的记忆。" : "这里会陈列你写下的记忆。"}</p>
           )}
           {memories.length ? (
-            <a className="hall-action" href={collectionUrl(museumId, 1)}>
+            <a className="hall-action" href={links.collection}>
               浏览全部馆藏 →
             </a>
           ) : (
@@ -152,9 +167,10 @@ function Contents({
       );
     case "frame": {
       const memory = memories[item.frame];
+      if (!memory && scope.token) return <p>这只相框还在等待下一件展品。</p>;
       const date = chapter?.entries[(chapter.room - 1) * gallery.prints.length + item.frame]?.date;
       return memory ? (
-        <Reading museumId={museumId} memory={memory} date={date} />
+        <Reading scope={scope} memory={memory} date={date} />
       ) : (
         <>
           <p>
@@ -172,8 +188,8 @@ function Contents({
 }
 
 export function Hall(props: HallProps) {
-  const { userId, museumId, name, memories, chapter } = props;
-  const key = visitKey(userId, museumId, chapter?.id);
+  const { visitorKey, scope, name, memories, chapter } = props;
+  const key = visitKey(visitorKey, scope.museumId, chapter?.id);
   const room = chapter?.room ?? 1;
   const rooms = chapter?.rooms ?? 1;
   const floor = useMemo(() => (chapter ? roomFloor(room, rooms) : atrium), [chapter, room, rooms]);
@@ -187,9 +203,9 @@ export function Hall(props: HallProps) {
         y: target.y,
         direction,
       });
-      startTransition(() => router.push(hallUrl(museumId, chapter.id, to)));
+      startTransition(() => router.push(hallUrl(scope, chapter.id, to)));
     },
-    [chapter, key, museumId, router],
+    [chapter, key, scope, router],
   );
   const title = chapter?.title ?? "中央大厅";
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -298,11 +314,11 @@ export function Hall(props: HallProps) {
           </div>
         </div>
         {chapter ? (
-          <Link prefetch={false} href={hallUrl(museumId)}>
+          <Link prefetch={false} href={hallUrl(scope)}>
             ← 中央大厅
           </Link>
         ) : (
-          <a href={"/?museumId=" + encodeURIComponent(museumId)}>← 网页模式</a>
+          <a href={tourLinks(scope).home}>← 网页模式</a>
         )}
       </header>
       <div className="hall-controls">

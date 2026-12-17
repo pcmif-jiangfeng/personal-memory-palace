@@ -43,6 +43,47 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     console.log("Mobile gallery", stats);
     assert.equal(stats.overflow, false);
     assert.equal(stats.cards, 24);
+    const visitorHall = origin + url + "/hall";
+    await page.getByRole("link", { name: "漫游大厅" }).tap();
+    await page.waitForURL(visitorHall);
+    const visitorPanel = page.locator("dialog[open]");
+    const visitorGuide = async (name) => {
+      await page.getByRole("button", { name: /导览/ }).tap();
+      await visitorPanel.getByRole("button", { name }).tap();
+    };
+    await visitorGuide(/书桌/);
+    assert.equal(await visitorPanel.locator("a").getAttribute("href"), url + "#collection");
+    await page.keyboard.press("Escape");
+    await visitorGuide(/时间齿轮/);
+    assert.ok(
+      (await visitorPanel.locator("a").getAttribute("href")).startsWith(url + "/memories/"),
+    );
+    await page.keyboard.press("Escape");
+    await visitorGuide(/相框 01/);
+    const sharedPhoto = visitorPanel.locator(".hall-photo");
+    await sharedPhoto.evaluate((img) => img.decode());
+    assert.equal(
+      new URL(await sharedPhoto.getAttribute("src"), origin).searchParams.get("museumShare"),
+      url.split("/").pop(),
+    );
+    assert.equal(await visitorPanel.locator("a").getAttribute("href"), url + "/memories/a-memory");
+    await page.keyboard.press("Escape");
+    await visitorGuide(/人生章节/);
+    assert.equal(await visitorPanel.getByText(/管理人生章节/).count(), 0);
+    await visitorPanel.getByRole("link", { name: /走进/ }).tap();
+    await page.waitForURL(visitorHall + "?chapter=a-stage");
+    await visitorGuide(/下一展室/);
+    await page.waitForURL(visitorHall + "?chapter=a-stage&room=2");
+    await visitorGuide(/章节相册/);
+    await visitorPanel.getByRole("link", { name: /查看完整章节/ }).tap();
+    await page.getByRole("link", { name: "漫游本章" }).tap();
+    await page.waitForURL(visitorHall + "?chapter=a-stage");
+    await page.getByRole("link", { name: /中央大厅/ }).tap();
+    await page.getByRole("link", { name: /网页模式/ }).tap();
+    await page.waitForURL(origin + url);
+    console.log(
+      "PASS guest hall, scoped media, clock, album, adjacent rooms and return to shared site",
+    );
     await page.goto(origin + url + "?q=Trip", { waitUntil: "networkidle" });
     await page.getByText("下一页", { exact: true }).click();
     await page.waitForURL(/page=2/);

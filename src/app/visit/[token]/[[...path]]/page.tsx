@@ -12,6 +12,7 @@ import { MemoryExhibition } from "@/components/memory-exhibition";
 import { StageCard } from "@/components/stage-card";
 import { StageCarousel } from "@/components/stage-carousel";
 import { PageIntro } from "@/components/page-intro";
+import { TourPass } from "@/components/tour-pass";
 import { TimeGear } from "@/components/time-gear";
 import { imageStorage } from "@/storage/local-image-storage";
 import { imageVariantUrl } from "@/components/image-variant-url";
@@ -76,6 +77,9 @@ export default async function MuseumVisitPage({
         <Link href={base}>{copy.museumShare.back}</Link>
         <header className="stage-view-header">
           <PageIntro title={stage.title} description={stage.description} />
+          <TourPass token={token} chapter={stage.id}>
+            漫游本章
+          </TourPass>
         </header>
         <div className="memory-grid" id="collection">
           {memories.map((memory) => (
@@ -99,6 +103,7 @@ export default async function MuseumVisitPage({
             title={content.museum.name}
             description={content.museum.description || copy.gallery.intro}
           />
+          <TourPass token={token}>漫游大厅</TourPass>
           <div className="archive-mark">
             <span>PUBLIC EXHIBITION</span>
           </div>

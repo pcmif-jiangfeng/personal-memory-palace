@@ -29,8 +29,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ key:
     return new NextResponse(null, { status: 404 });
   }
 
-  const user = await currentUser();
-  if (!canReadMuseumPhoto(getDatabase(), user?.id ?? null, key)) {
+  const museumToken = new URL(request.url).searchParams.get("museumShare");
+  if (museumToken !== null) {
+    if (!canReadMuseumVisitImageInDatabase(getDatabase(), museumToken, key)) {
+      return new NextResponse(null, { status: 404 });
+    }
+  } else if (!canReadMuseumPhoto(getDatabase(), (await currentUser())?.id ?? null, key)) {
     const token = new URL(request.url).searchParams.get("share");
     const sharedImage =
       token && /^[A-Za-z0-9_-]{10,200}$/.test(token)
@@ -40,11 +44,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ key:
             (await cookies()).get(shareAccessCookieName(token))?.value,
           )
         : false;
-    const museumToken = new URL(request.url).searchParams.get("museumShare");
-    const museumImage = museumToken
-      ? canReadMuseumVisitImageInDatabase(getDatabase(), museumToken, key)
-      : false;
-    if (!sharedImage && !museumImage) {
+    if (!sharedImage) {
       return new NextResponse(null, { status: 404 });
     }
   }

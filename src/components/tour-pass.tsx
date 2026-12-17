@@ -1,17 +1,16 @@
 import Link from "next/link";
-import { hallUrl } from "@/domain/gallery-links";
+import { hallUrl, type TourScope } from "@/domain/gallery-links";
 
 export function TourPass({
-  museumId,
   chapter,
   children,
-}: {
-  museumId: string;
+  ...scope
+}: TourScope & {
   chapter?: string;
   children: React.ReactNode;
 }) {
   return (
-    <Link className="tour-pass" href={hallUrl(museumId, chapter)}>
+    <Link prefetch={false} className="tour-pass" href={hallUrl(scope, chapter)}>
       <i aria-hidden="true" />
       <span>
         <small aria-hidden="true">PIXEL TOUR</small>

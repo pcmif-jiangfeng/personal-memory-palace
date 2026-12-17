@@ -9,7 +9,7 @@ import {
   galleryOverview,
   galleryPageSize,
 } from "./memory-repository.ts";
-import { isPublicImageAccessibleInDatabase } from "./publication-repository.ts";
+import { isPublicImageAccessibleInDatabase, publicMemoryPredicate } from "./publication-repository.ts";
 
 export function readMuseumVisitInDatabase(db: DatabaseSync, token: string) {
   if (!museumVisitTokenPattern.test(token)) return null;
@@ -80,6 +80,18 @@ export function readMuseumVisitMemoryInDatabase(db: DatabaseSync, token: string,
         })),
       }
     : null;
+}
+
+export function recallMuseumVisitInDatabase(db: DatabaseSync, token: string) {
+  const museum = readMuseumVisitInDatabase(db, token);
+  if (!museum) return null;
+  const memory = db.prepare(
+    `SELECT memories.id, memories.title, substr(memories.story, 1, 240) AS story
+       FROM memories LEFT JOIN stages ON stages.id=memories.stage_id AND stages.museum_id=memories.museum_id
+       WHERE memories.museum_id=? AND ${publicMemoryPredicate}
+       ORDER BY random() LIMIT 1`,
+  ).get(museum.id);
+  return {memory: memory ?? null};
 }
 
 export function canReadMuseumVisitImageInDatabase(db: DatabaseSync, token: string, key: string) {

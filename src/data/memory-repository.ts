@@ -554,10 +554,10 @@ export function listMemoryChoices(database: ReturnType<typeof getDatabase>, muse
     .map((row) => ({ id: readString(row, "id"), title: readString(row, "title") }));
 }
 
-export function hasUnfiledMemories(database: ReturnType<typeof getDatabase>, museumId: string) {
+export function hasUnfiledMemories(database: ReturnType<typeof getDatabase>, museumId: string, publicOnly = false) {
   return Boolean(
     database
-      .prepare("SELECT 1 FROM memories WHERE museum_id=? AND stage_id IS NULL AND trashed_at IS NULL LIMIT 1")
+      .prepare(`SELECT 1 FROM memories WHERE museum_id=? AND stage_id IS NULL AND trashed_at IS NULL ${publicOnly ? "AND is_public=1" : ""} LIMIT 1`)
       .get(museumId),
   );
 }
@@ -569,12 +569,15 @@ export function readChapterRoom(
   chapterId: string | null,
   requested: number,
   capacity: number,
+  publicOnly = false,
 ) {
+  const visibility = publicOnly ? `AND ${publicMemoryPredicate}` : "";
   const entries = database
     .prepare(
-      `SELECT id, title, event_date FROM memories
-       WHERE museum_id=? AND stage_id IS ? AND trashed_at IS NULL
-       ORDER BY event_date ASC NULLS LAST, created_at ASC, id ASC`,
+      `SELECT memories.id, memories.title, ${publicOnly ? "NULL" : "memories.event_date"} AS event_date
+       FROM memories LEFT JOIN stages ON stages.id=memories.stage_id AND stages.museum_id=memories.museum_id
+       WHERE memories.museum_id=? AND memories.stage_id IS ? AND memories.trashed_at IS NULL ${visibility}
+       ORDER BY event_date ASC NULLS LAST, memories.created_at ASC, memories.id ASC`,
     )
     .all(museumId, chapterId)
     .map((row) => ({
@@ -589,7 +592,7 @@ export function readChapterRoom(
     ? database
         .prepare(
           `${summarySql}
-           WHERE memories.museum_id=? AND memories.stage_id IS ? AND memories.trashed_at IS NULL
+           WHERE memories.museum_id=? AND memories.stage_id IS ? AND memories.trashed_at IS NULL ${visibility}
              AND memories.id IN (${visible.map(() => "?").join(",")})
            GROUP BY memories.id`,
         )

@@ -146,6 +146,28 @@ try {
   assert.match(url, /^\/visit\/[A-Za-z0-9_-]{43}$/);
   assert.equal((await (await configure("POST")).json()).url, url);
   const token = url.split("/").pop();
+  const guestHall = url + "/hall";
+  const guestRoom = guestHall + "?chapter=a-stage";
+  const guestUnfiled = guestHall + "?chapter=%7Eunfiled";
+  const guestClock = "/api/visit/" + token + "/recall";
+  db.exec("UPDATE memories SET event_date='1986-04-12' WHERE id='a-memory'");
+  assert.ok(!(await (await get(guestRoom)).text()).includes("1986-04-12"));
+  db.exec("UPDATE memories SET event_date=NULL WHERE id='a-memory'");
+  for (const path of [guestHall, guestRoom]) {
+    const res = await get(path);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.ok(html.includes("a-private-story") && html.includes("museumShare=" + token));
+    assert.ok(!html.includes("b-private-story") && !html.includes('href="/workspace'));
+  }
+  assert.equal((await get(guestHall + "?chapter=b-stage", cookies[1])).status, 404);
+  assert.equal((await get(guestRoom + "&room=0")).status, 404);
+  assert.equal((await get(guestUnfiled)).status, 404);
+  assert.deepEqual((await (await get(guestClock)).json()).memory, {
+    id: "a-memory",
+    title: "a-memory-title",
+    story: "a-private-story",
+  });
   const hall = "/hall?museumId=" + museumId;
   assert.equal((await get(hall)).headers.get("location"), "/account/login");
   assert.equal((await get(hall, cookies[1])).status, 404);
@@ -158,6 +180,9 @@ try {
   db.prepare(
     "INSERT INTO memories(id,museum_id,title,story,created_at,updated_at) VALUES('loose',?,'Loose','unfiled-story','now','now')",
   ).run(museumId);
+  assert.ok((await (await get(guestUnfiled)).text()).includes("unfiled-story"));
+  db.exec("UPDATE memories SET is_public=0 WHERE id='loose'");
+  assert.equal((await get(guestUnfiled, cookies[0])).status, 404);
   assert.equal((await get(unfiled, cookies[1])).status, 404);
   const looseRoom = await (await get(unfiled, cookies[2])).text();
   assert.ok(looseRoom.includes("unfiled-story"));
@@ -193,6 +218,7 @@ try {
   const homeHtml = await home.text();
   for (const text of [
     "MUSEUM-owner",
+    guestHall,
     "a-memory-title",
     "a-stage-title",
     `${url}/memories/a-memory`,
@@ -243,7 +269,18 @@ try {
   assert.ok((await (await get(detailUrl)).text()).includes("updated-visit-story"));
   assert.ok((await (await get(`${url}?q=updated-visit`)).text()).includes("updated-visit-title"));
   assert.ok(!(await (await get(`${url}?q=b-private`)).text()).includes("b-private-story"));
-  db.exec("UPDATE memories SET is_public=0 WHERE id='a-memory'");
+  // The browser journey may have published another memory in this disposable museum.
+  db.prepare("UPDATE memories SET is_public=0 WHERE museum_id=?").run(museumId);
+  for (const path of [guestHall, guestRoom]) {
+    const html = await (await get(path, cookies[0])).text();
+    assert.ok(
+      !html.includes("updated-visit-title") &&
+        !html.includes("updated-visit-story") &&
+        !html.includes(keys[0]),
+    );
+  }
+  assert.deepEqual(await (await get(guestClock, cookies[0])).json(), { memory: null });
+  assert.equal((await get("/media/" + keys[0] + "?museumShare=" + token, cookies[0])).status, 404);
   assert.equal((await get(detailUrl)).status, 404);
   assert.equal((await get(`/media/${keys[0]}?museumShare=${token}`)).status, 404);
   db.exec(
@@ -252,6 +289,9 @@ try {
   assert.equal((await get(`${url}/stages/a-stage`)).status, 404);
   assert.equal((await get(detailUrl)).status, 404);
   assert.equal((await get(`/media/${keys[0]}?museumShare=${token}`)).status, 404);
+  assert.equal((await get(guestRoom, cookies[0])).status, 404);
+  assert.ok(!(await (await get(guestHall)).text()).includes("a-stage-title"));
+  assert.deepEqual(await (await get(guestClock)).json(), { memory: null });
   db.exec("UPDATE stages SET is_public=1 WHERE id='a-stage'");
   assert.equal((await get(detailUrl)).status, 200);
   assert.equal((await configure("DELETE")).status, 200);
@@ -260,6 +300,9 @@ try {
   assert.equal((await get(`/media/${keys[0]}?museumShare=${token}`)).status, 404);
   const nextUrl = (await (await configure("POST")).json()).url;
   assert.notEqual(nextUrl, url);
+  for (const path of [guestHall, guestRoom, guestClock])
+    assert.equal((await get(path, cookies[0])).status, 404);
+  assert.equal((await get(nextUrl + "/hall")).status, 200);
   assert.equal((await get(nextUrl)).status, 200);
   assert.equal(
     db.prepare("SELECT story FROM memories WHERE id='b-memory'").get().story,

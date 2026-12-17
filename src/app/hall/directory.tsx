@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { collectionUrl, hallUrl } from "@/domain/gallery-links";
+import { tourLinks, hallUrl, type TourScope } from "@/domain/gallery-links";
 import { gallery, unfiledId } from "./floor";
 
 export type Stage = { id: string; title: string };
@@ -11,8 +11,8 @@ export type Chapter = Stage & {
   entries: { title: string; date: string | null }[];
 };
 
-export function visitKey(userId: string, museumId: string, id?: string) {
-  return "hall:" + JSON.stringify([userId, museumId, id]);
+export function visitKey(visitorKey: string, museumId: string | undefined, id?: string) {
+  return "hall:" + JSON.stringify([visitorKey, museumId, id]);
 }
 
 function lastRoom(key: string) {
@@ -90,13 +90,13 @@ function Pages<T extends { title: string }>({
 }
 
 export function Chapters({
-  userId,
-  museumId,
+  visitorKey,
+  scope,
   stages,
   chapter,
 }: {
-  userId: string;
-  museumId: string;
+  visitorKey: string;
+  scope: TourScope;
   stages: Stage[];
   chapter?: Chapter;
 }) {
@@ -108,7 +108,9 @@ export function Chapters({
           label="搜索章节"
           row={(stage, index) => {
             const active = chapter?.id === stage.id;
-            const room = active ? chapter.room : lastRoom(visitKey(userId, museumId, stage.id));
+            const room = active
+              ? chapter.room
+              : lastRoom(visitKey(visitorKey, scope.museumId, stage.id));
             const content = (
               <>
                 <span>{String(index + 1).padStart(2, "0")}</span>
@@ -125,7 +127,7 @@ export function Chapters({
                 prefetch={false}
                 className="hall-row"
                 key={stage.id}
-                href={hallUrl(museumId, stage.id, room)}
+                href={hallUrl(scope, stage.id, room)}
               >
                 {content}
               </Link>
@@ -133,22 +135,24 @@ export function Chapters({
           }}
         />
       ) : (
-        <p>这里还没有章节。为一段时光起个名字吧。</p>
+        <p>{scope.token ? "还没有展出的章节。" : "这里还没有章节。为一段时光起个名字吧。"}</p>
       )}
-      <a className="hall-action" href={"/stages?museumId=" + encodeURIComponent(museumId)}>
-        管理人生章节 →
-      </a>
+      {scope.token === undefined && (
+        <a className="hall-action" href={"/stages?museumId=" + encodeURIComponent(scope.museumId)}>
+          管理人生章节 →
+        </a>
+      )}
     </>
   );
 }
 
 export function Album({
   chapter,
-  museumId,
+  scope,
   onSelect,
 }: {
   chapter: Chapter;
-  museumId: string;
+  scope: TourScope;
   onSelect: (index: number) => void;
 }) {
   const { title, description, entries, room } = chapter;
@@ -174,7 +178,7 @@ export function Album({
                 <span>{String(index + 1).padStart(2, "0")}</span>
                 <strong>
                   {entry.title}
-                  <small>{entry.date ?? "日期未记"}</small>
+                  {!scope.token && <small>{entry.date ?? "日期未记"}</small>}
                 </strong>
                 <small>{number === room ? "本室" : "第 " + number + " 室"} →</small>
               </button>
@@ -182,22 +186,14 @@ export function Album({
           }}
         />
       ) : (
-        <p>展厅已经准备好了，等你放进第一段记忆。</p>
+        <p>{scope.token ? "这一章还没有展出的记忆。" : "展厅已经准备好了，等你放进第一段记忆。"}</p>
       )}
       {chapter.id === unfiledId ? (
-        <a className="hall-action" href={collectionUrl(museumId, 1)}>
+        <a className="hall-action" href={tourLinks(scope).collection}>
           浏览全部馆藏 →
         </a>
       ) : (
-        <a
-          className="hall-action"
-          href={
-            "/stages/" +
-            encodeURIComponent(chapter.id) +
-            "?museumId=" +
-            encodeURIComponent(museumId)
-          }
-        >
+        <a className="hall-action" href={tourLinks(scope).stage(chapter.id)}>
           查看完整章节 →
         </a>
       )}

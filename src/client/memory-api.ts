@@ -212,3 +212,11 @@ export function updateMemoryExhibitMetadata(
 export function recallMemory(museumId?: string) {
   return requestJson(memoryMuseumUrl("/api/recall", museumId), { cache: "no-store" }, decodeRecall);
 }
+
+export function recallVisitMemory(token: string) {
+  return requestJson(
+    "/api/visit/" + encodeURIComponent(token) + "/recall",
+    { cache: "no-store" },
+    decodeRecall,
+  );
+}
