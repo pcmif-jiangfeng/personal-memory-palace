@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { currentSwitcherMuseum, type SwitcherMuseum } from "@/domain/museum-switcher";
 import "@/styles/museum-switcher.css";
 
@@ -11,6 +11,7 @@ export function MuseumSwitcher({
   museums: SwitcherMuseum[];
   selectedMuseumId?: string | null;
 }) {
+  const router = useRouter();
   const pathname = usePathname();
   const contentRoute =
     pathname === "/" ||
@@ -28,13 +29,10 @@ export function MuseumSwitcher({
         onChange={(event) => {
           const selected = museums.find((museum) => museum.id === event.target.value);
           if (!selected) return;
-          // Reload metadata so revoked relationships never become a remembered selection.
-          const destination = new URL(
-            pathname.startsWith("/account") ? "/account" : "/",
-            window.location.origin,
-          );
-          destination.searchParams.set("museumId", selected.id);
-          window.location.assign(destination.href);
+          const path = pathname.startsWith("/account") ? "/account" : "/";
+          router.push(path + "?museumId=" + encodeURIComponent(selected.id));
+          // Refresh the shared header too, in case membership has been revoked.
+          router.refresh();
         }}
       >
         {!current ? (

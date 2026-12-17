@@ -138,9 +138,13 @@ export function Chapters({
         <p>{scope.token ? "还没有展出的章节。" : "这里还没有章节。为一段时光起个名字吧。"}</p>
       )}
       {scope.token === undefined && (
-        <a className="hall-action" href={"/stages?museumId=" + encodeURIComponent(scope.museumId)}>
+        <Link
+          prefetch={false}
+          className="hall-action"
+          href={"/stages?museumId=" + encodeURIComponent(scope.museumId)}
+        >
           管理人生章节 →
-        </a>
+        </Link>
       )}
     </>
   );
@@ -189,13 +193,13 @@ export function Album({
         <p>{scope.token ? "这一章还没有展出的记忆。" : "展厅已经准备好了，等你放进第一段记忆。"}</p>
       )}
       {chapter.id === unfiledId ? (
-        <a className="hall-action" href={tourLinks(scope).collection}>
+        <Link prefetch={false} className="hall-action" href={tourLinks(scope).collection}>
           浏览全部馆藏 →
-        </a>
+        </Link>
       ) : (
-        <a className="hall-action" href={tourLinks(scope).stage(chapter.id)}>
+        <Link prefetch={false} className="hall-action" href={tourLinks(scope).stage(chapter.id)}>
           查看完整章节 →
-        </a>
+        </Link>
       )}
     </>
   );

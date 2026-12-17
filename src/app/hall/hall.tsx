@@ -78,9 +78,9 @@ function Reading({
       <h3>{memory.title}</h3>
       {date && <time dateTime={date}>{date}</time>}
       <p>{memory.story.length > 160 ? memory.story.slice(0, 160) + "…" : memory.story}</p>
-      <a className="hall-action" href={tourLinks(scope).memory(memory.id)}>
+      <Link prefetch={false} className="hall-action" href={tourLinks(scope).memory(memory.id)}>
         阅读完整记忆 →
-      </a>
+      </Link>
     </>
   );
 }
@@ -96,9 +96,13 @@ function Contents({
   const links = tourLinks(scope);
   const workspace =
     scope.token !== undefined ? null : (
-      <a className="hall-action" href={"/workspace?museumId=" + encodeURIComponent(scope.museumId)}>
+      <Link
+        prefetch={false}
+        className="hall-action"
+        href={"/workspace?museumId=" + encodeURIComponent(scope.museumId)}
+      >
         去整理台选照片 →
-      </a>
+      </Link>
     );
   switch (item.kind) {
     case "clock":
@@ -108,9 +112,9 @@ function Contents({
         return (
           <>
             <p>翻开桌上的馆藏目录，寻找想读的记忆。</p>
-            <a className="hall-action" href={links.collection}>
+            <Link prefetch={false} className="hall-action" href={links.collection}>
               浏览全部馆藏 →
-            </a>
+            </Link>
           </>
         );
       return (
@@ -149,17 +153,17 @@ function Contents({
         <>
           {memories.length ? (
             memories.map((m) => (
-              <a className="hall-row" key={m.id} href={links.memory(m.id)}>
+              <Link prefetch={false} className="hall-row" key={m.id} href={links.memory(m.id)}>
                 {m.title} ↗
-              </a>
+              </Link>
             ))
           ) : (
             <p>{scope.token ? "这里还没有展出的记忆。" : "这里会陈列你写下的记忆。"}</p>
           )}
           {memories.length ? (
-            <a className="hall-action" href={links.collection}>
+            <Link prefetch={false} className="hall-action" href={links.collection}>
               浏览全部馆藏 →
-            </a>
+            </Link>
           ) : (
             workspace
           )}
@@ -318,7 +322,9 @@ export function Hall(props: HallProps) {
             ← 中央大厅
           </Link>
         ) : (
-          <a href={tourLinks(scope).home}>← 网页模式</a>
+          <Link prefetch={false} href={tourLinks(scope).home}>
+            ← 网页模式
+          </Link>
         )}
       </header>
       <div className="hall-controls">

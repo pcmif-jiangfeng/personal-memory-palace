@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useRef, useState } from "react";
 import { copy } from "@/i18n/zh-CN";
 import { useUploadTasks } from "@/components/upload-task-provider";
@@ -238,9 +240,9 @@ export function PhotoWorkspace({
           <strong>{copy.workspace.selected(selected.size)}</strong>
           <div className="selection-actions">
             {selected.size > 0 ? (
-              <a className="button-primary" href={createHref}>
+              <Link prefetch={false} className="button-primary" href={createHref}>
                 {copy.workspace.create}
-              </a>
+              </Link>
             ) : null}
             <button
               type="button"

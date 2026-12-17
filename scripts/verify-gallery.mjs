@@ -5,6 +5,34 @@ import sharp from "sharp";
 import { museumToday } from "../src/domain/memory-date.ts";
 import { museumPhotoStorageKey } from "../src/data/photo-access.ts";
 
+async function followMusic(page) {
+  const audio = page.locator(".background-music audio");
+  if (await audio.evaluate((el) => el.paused)) await page.locator(".background-music-toggle").tap();
+  await page.waitForFunction(() => document.querySelector("audio").currentTime > 0.1);
+  const player = await audio.elementHandle();
+  const start = await player.evaluate((el) => {
+    el.volume = 0.27;
+    el.addEventListener("pause", () => {
+      el.dataset.interrupted = "yes";
+    });
+    return el.currentTime;
+  });
+  return async () => {
+    assert.ok(
+      await audio.evaluate((el, original) => el === original, player),
+      "Player was replaced",
+    );
+    assert.ok(
+      await player.evaluate(
+        (el, time) =>
+          !el.paused && !el.dataset.interrupted && el.currentTime > time && el.volume === 0.27,
+        start,
+      ),
+      "Music stopped or reset during navigation",
+    );
+  };
+}
+
 export async function verifyGallery({ db, directory, museumId, origin, url, key, cookie }) {
   const { chromium } = await import(process.env.PALACE_TEST_PLAYWRIGHT);
   const browser = await chromium.launch({ executablePath: process.env.PALACE_TEST_CHROME });
@@ -43,6 +71,7 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     console.log("Mobile gallery", stats);
     assert.equal(stats.overflow, false);
     assert.equal(stats.cards, 24);
+    const checkGuestMusic = await followMusic(page);
     const visitorHall = origin + url + "/hall";
     await page.getByRole("link", { name: "漫游大厅" }).tap();
     await page.waitForURL(visitorHall);
@@ -84,11 +113,22 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     console.log(
       "PASS guest hall, scoped media, clock, album, adjacent rooms and return to shared site",
     );
-    await page.goto(origin + url + "?q=Trip", { waitUntil: "networkidle" });
+    await checkGuestMusic();
+    await page.locator(".background-music-toggle").tap();
+    const pausedAt = await page.locator("audio").evaluate((el) => el.currentTime);
+    await page.locator("#museum-visit-query").fill("Trip");
+    await page.locator("#visit-search button").tap();
+    await page.waitForURL(origin + url + "?q=Trip");
     await page.getByText("下一页", { exact: true }).click();
     await page.waitForURL(/page=2/);
     assert.equal(new URL(page.url()).searchParams.get("q"), "Trip");
     assert.equal(await page.locator(".memory-card").count(), 24);
+    assert.ok(
+      await page
+        .locator("audio")
+        .evaluate((el, time) => el.paused && el.currentTime === time && time > 0, pausedAt),
+    );
+    console.log("PASS guest music continuity and manual pause across search and pagination");
     await page.goto(origin + url + "/stages/a-stage?page=5");
     assert.equal(await page.locator(".memory-card").count(), 24);
     await page.goto(origin + url + "/memories/a-memory", { waitUntil: "networkidle" });
@@ -218,6 +258,7 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     await walk.keyboard.up("ArrowLeft");
     await walk.close();
     console.log("PASS hall thumbnail requests, interrupted walk and direct guide arrival");
+    const checkMemberMusic = await followMusic(page);
     await page.getByRole("link", { name: "漫游大厅" }).tap();
     await page.waitForURL(origin + "/hall?museumId=" + museumId);
     const interaction = page.locator(".hall-interact");
@@ -252,6 +293,7 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     assert.equal(await panel.locator("time").innerText(), "2001-04-01");
     await panel.getByRole("link", { name: /阅读完整记忆/ }).tap();
     await page.waitForURL(origin + "/memories/a-memory?museumId=" + museumId);
+    await checkMemberMusic();
     await page.goBack();
     await interaction.filter({ hasText: "窗边相框 01" }).waitFor({ timeout: 5000 });
     assert.equal(await panel.count(), 0);
@@ -294,6 +336,8 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     console.log(
       "PASS mobile hall, scoped clock and frame, chapter and position restoration, return to classic gallery",
     );
+    await checkMemberMusic();
+    console.log("PASS member music through exhibits, memory detail, back and web mode");
     const entrance = page.locator(".gallery-entrance");
     const print = entrance.locator("figure");
     assert.equal(await entrance.locator("h1").innerText(), "MUSEUM-owner");
@@ -505,8 +549,9 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     assert.equal(await cards.locator("h3").innerText(), lastTitle);
     await page.waitForFunction(
       () => {
-        const target = document.querySelector(".memory-card:target");
-        if (!target) return false;
+        // Client navigation updates the URL via pushState, which does not set :target.
+        const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+        if (!target?.matches(".memory-card")) return false;
         const top = target.getBoundingClientRect().top;
         return (
           top >= document.querySelector(".site-header").getBoundingClientRect().bottom &&

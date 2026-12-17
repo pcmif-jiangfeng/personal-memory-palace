@@ -137,9 +137,10 @@ function DraftEditor({
         },
       );
       clearDraft();
-      window.location.replace(
+      router.replace(
         memoryMuseumUrl(id ? `/memories/new?draft=${encodeURIComponent(id)}` : "/", museumId),
       );
+      router.refresh();
     } catch (err) {
       setSaving(false);
       setError(draftError(err, "草稿操作失败，请稍后重试。"));

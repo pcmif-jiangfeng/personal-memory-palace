@@ -1,3 +1,4 @@
+import Form from "next/form";
 import { PageIntro } from "@/components/page-intro";
 import { copy } from "@/i18n/zh-CN";
 import { searchActiveMemories } from "@/data/memory-repository";
@@ -30,11 +31,11 @@ export default async function SearchPage({
   return (
     <section className="section-shell skeleton-page">
       <PageIntro title={copy.search.title} description={copy.search.description} />
-      <form className="search-form" action="/search">
+      <Form key={q} prefetch={false} className="search-form" action="/search">
         {scope ? <input type="hidden" name="museumId" value={scope.museumId} /> : null}
         <input name="q" defaultValue={q} placeholder={copy.search.placeholder} />
         <button className="button-primary">{copy.search.submit}</button>
-      </form>
+      </Form>
       {q ? (
         <>
           <p className="search-result-label">{copy.search.result(q, memories.length)}</p>

@@ -204,9 +204,13 @@ export default async function MemoryExhibitionPage({
         ) : null}
         {index >= 0 && (
           <nav className="exhibition-pager section-shell" aria-label="连续翻阅记忆">
-            <a className="pager-return" href={collectionUrl(scope.museumId, page, year, memory.id)}>
+            <Link
+              prefetch={false}
+              className="pager-return"
+              href={collectionUrl(scope.museumId, page, year, memory.id)}
+            >
               返回{year ? `${year} 年馆藏` : "全部馆藏"} · {index + 1} / {sequence.length}
-            </a>
+            </Link>
             {previous && (
               <Link
                 rel="prev"

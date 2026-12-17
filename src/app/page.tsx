@@ -113,7 +113,8 @@ export default async function LifeGalleryPage({
                   <span>{drafts[0].title.trim() || "未命名的记忆"}</span>
                 </summary>
                 {drafts.map((draft) => (
-                  <a
+                  <Link
+                    prefetch={false}
                     key={draft.id}
                     href={`/memories/new?museumId=${encodeURIComponent(scope.museumId)}&draft=${draft.id}`}
                   >
@@ -128,7 +129,7 @@ export default async function LifeGalleryPage({
                     )}
                     <span>{draft.title.trim() || "未命名的记忆"}</span>
                     <small>{draft.count} 张照片</small>
-                  </a>
+                  </Link>
                 ))}
               </details>
             )}
@@ -154,13 +155,14 @@ export default async function LifeGalleryPage({
                   {stages.length} 个人生章节 · {memoryCount} 段记忆
                 </span>
               ) : (
-                <a
+                <Link
+                  prefetch={false}
                   href={`/memories/${encodeURIComponent(featured.id)}?museumId=${encodeURIComponent(scope.museumId)}`}
                 >
                   <small>最近入馆</small>
                   <span>{featured.title}</span>
                   <span aria-hidden="true">↗</span>
-                </a>
+                </Link>
               )}
             </figcaption>
           </figure>
@@ -180,7 +182,8 @@ export default async function LifeGalleryPage({
           </div>
           <div>
             {anniversaries.map((item) => (
-              <a
+              <Link
+                prefetch={false}
                 key={item.id}
                 href={`/memories/${encodeURIComponent(item.id)}?museumId=${encodeURIComponent(scope.museumId)}`}
               >
@@ -198,7 +201,7 @@ export default async function LifeGalleryPage({
                   <h3>{item.title}</h3>
                 </div>
                 <span aria-hidden="true">→</span>
-              </a>
+              </Link>
             ))}
           </div>
         </section>
@@ -247,26 +250,31 @@ export default async function LifeGalleryPage({
           {years.length > 0 && (
             <nav className="collection-years" aria-label="按发生年份浏览">
               <span>发生年份</span>
-              <a href={collectionUrl(scope.museumId, 1)} aria-current={!year ? "page" : undefined}>
+              <Link
+                prefetch={false}
+                href={collectionUrl(scope.museumId, 1)}
+                aria-current={!year ? "page" : undefined}
+              >
                 全部
-              </a>
+              </Link>
               {years.map((value) => (
-                <a
+                <Link
+                  prefetch={false}
                   key={value}
                   href={collectionUrl(scope.museumId, 1, value)}
                   aria-current={value === year ? "page" : undefined}
                 >
                   {value}
-                </a>
+                </Link>
               ))}
             </nav>
           )}
           {memories.length === 0 && (
             <p className="quiet-empty">
               这一页已没有记忆。
-              <a className="text-link" href={collectionUrl(scope.museumId, 1)}>
+              <Link prefetch={false} className="text-link" href={collectionUrl(scope.museumId, 1)}>
                 回到全部馆藏
-              </a>
+              </Link>
             </p>
           )}
           <div className="memory-grid">
@@ -283,14 +291,22 @@ export default async function LifeGalleryPage({
           {(page > 1 || memories.length > galleryPageSize) && (
             <nav aria-label="记忆翻页" className="section-heading">
               {page > 1 && (
-                <a className="text-link" href={collectionUrl(scope.museumId, page - 1, year)}>
+                <Link
+                  prefetch={false}
+                  className="text-link"
+                  href={collectionUrl(scope.museumId, page - 1, year)}
+                >
                   上一页
-                </a>
+                </Link>
               )}
               {memories.length > galleryPageSize && (
-                <a className="text-link" href={collectionUrl(scope.museumId, page + 1, year)}>
+                <Link
+                  prefetch={false}
+                  className="text-link"
+                  href={collectionUrl(scope.museumId, page + 1, year)}
+                >
                   下一页
-                </a>
+                </Link>
               )}
             </nav>
           )}

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState } from "react";
 import { copy } from "@/i18n/zh-CN";
 
@@ -72,10 +74,10 @@ export function StoryPhoto({
           <span key={question}>{copy.gallery.storyQuestions[question]}</span>
         </h2>
         <div className="story-actions">
-          <a className="button-primary" href={`/memories/new?${query}`}>
+          <Link prefetch={false} className="button-primary" href={`/memories/new?${query}`}>
             {copy.gallery.writeStory}
             <span aria-hidden="true">→</span>
-          </a>
+          </Link>
           <button type="button" className="text-button" onClick={nextQuestion}>
             {copy.gallery.nextQuestion}
           </button>

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState } from "react";
 import { ClientApiError, requestJson } from "@/client/http-client";
 import { copy } from "@/i18n/zh-CN";
@@ -99,11 +101,12 @@ export function MuseumCopyForm({
       {copiedMuseumId ? (
         <p role="status">
           {memoryId ? copy.museumCopy.memorySuccess : copy.museumCopy.success}{" "}
-          <a
+          <Link
+            prefetch={false}
             href={`${memoryId ? `/memories/${encodeURIComponent(copiedId)}` : "/workspace"}?museumId=${encodeURIComponent(copiedMuseumId)}`}
           >
             {copy.museumCopy.open}
-          </a>
+          </Link>
         </p>
       ) : null}
     </div>

@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDatabase } from "@/data/database";
@@ -152,13 +153,13 @@ export default async function MuseumVisitPage({
         </StageCarousel>
       </section>
       <section className="section-shell collection-section" id="collection">
-        <form action={base} id="visit-search" className="search-form">
+        <Form key={q} prefetch={false} action={base} id="visit-search" className="search-form">
           <label htmlFor="museum-visit-query">{copy.museumShare.search}</label>
           <input id="museum-visit-query" type="search" name="q" defaultValue={q} maxLength={200} />
           <button className="button-secondary" type="submit">
             {copy.nav.search}
           </button>
-        </form>
+        </Form>
         <div className="memory-grid">
           {content.memories.map((memory) => (
             <MemoryCard key={memory.id} memory={memory} museumShareToken={token} />
