@@ -93,6 +93,7 @@ export interface MemorySummary extends Memory {
 }
 
 export interface MemoryDetails extends MemorySummary {
+  eventDate?: string | null;
   images: MemoryImage[];
   relatedMemories: MemorySummary[];
   laterNotes: LaterNote[];

@@ -175,7 +175,7 @@ export function getSharedMemoryInDatabase(
   const memory = findMemoryDetailsInDatabase(database, row.memory_id, false, row.museum_id ?? undefined);
   // A token grants this Memory only, not its linked private Memories or stage.
   return memory ? {
-    ...memory, relatedMemories: [], stageId: null, stageTitle: null,
+    ...memory, eventDate: null, relatedMemories: [], stageId: null, stageTitle: null,
     createdByUserId: null, lastEditedByUserId: null,
     createdByDisplayName: null, lastEditedByDisplayName: null,
     laterNotes: memory.laterNotes.map((note) => ({ ...note, authorUserId: null })),

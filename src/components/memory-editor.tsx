@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createMemory } from "@/client/memory-api";
 import { markMemorySaved } from "./memory-saved-notice";
+import { MemoryDateField } from "./memory-date-field";
 import { ClientApiError, requestJson } from "@/client/http-client";
 import type { readDraft } from "@/data/memory-drafts";
 import { memoryMuseumUrl } from "@/client/memory-museum-url";
@@ -77,6 +78,7 @@ function DraftEditor({
     return {
       title: source.title,
       story: source.story,
+      eventDate: source.eventDate ?? null,
       coverPhotoId: photos.some((p) => p.id === source.coverPhotoId)
         ? source.coverPhotoId
         : empty.coverPhotoId,
@@ -151,6 +153,8 @@ function DraftEditor({
   }
 
   function draftError(err: unknown, fallback: string) {
+    if (err instanceof ClientApiError && err.code === "INVALID_EVENT_DATE")
+      return "请检查发生日期，或将日期留空。";
     if (err instanceof ClientApiError && err.code === "ACCOUNT_CHANGED")
       return "当前登录账号已切换。请先复制文字，切回原账号后再保存。";
     if (err instanceof ClientApiError && err.code === "DRAFT_CONFLICT")
@@ -279,6 +283,11 @@ function DraftEditor({
       )}
       <details className="memory-options">
         <summary>{copy.editor.more}</summary>
+        <MemoryDateField
+          value={draft.eventDate}
+          disabled={saving}
+          onChange={(eventDate) => update({ eventDate })}
+        />
         <label className="form-field">
           <span>{copy.editor.stage}</span>
           <select

@@ -44,7 +44,7 @@ test("collaboration runner dry-run preserves bytes; apply verifies backup and re
     quiesced: true,
     backupRoot: backups,
   });
-  assert.equal(result.schemaVersion, 39);
+  assert.equal(result.schemaVersion, 40);
   const updated = new DatabaseSync(f.databasePath);
   try {
     assert.equal(updated.prepare("SELECT status FROM museum_memberships").get()!.status, "revoked");
@@ -101,7 +101,7 @@ test("runner requires complete explicit type mapping and never combines multi-pa
       ownerQuotaBytes: { [f.owner.id]: 8192 },
     }),
   );
-  assert.equal((await migrateCollaboration(options)).schemaVersion, 39);
+  assert.equal((await migrateCollaboration(options)).schemaVersion, 40);
   assert.deepEqual(readFileSync(f.databasePath), before);
 });
 
@@ -331,7 +331,7 @@ test("collaboration audit inventories ownership and old grants without modifying
   const before = readFileSync(databasePath);
   const report = auditCollaborationMigration(databasePath);
   assert.equal(report.mode, "read-only");
-  assert.equal(report.schemaVersion, 39);
+  assert.equal(report.schemaVersion, 40);
   assert.equal(report.museums[0].id, museum.id);
   assert.equal(report.museums[0].ownerId, owner.id);
   assert.equal(report.museums[0].currentType, "private");

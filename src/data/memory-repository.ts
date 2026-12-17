@@ -440,7 +440,7 @@ export function findMemoryDetailsInDatabase(
   publicOnly = false,
   museumId?: string,
 ): MemoryDetails | null {
-  const ownership = database.prepare("SELECT museum_id FROM memories WHERE id=?").get(id);
+  const ownership = database.prepare("SELECT museum_id,event_date FROM memories WHERE id=?").get(id);
   if (!ownership) return null;
   const contentMuseumId = ownership.museum_id;
   if (
@@ -501,7 +501,32 @@ export function findMemoryDetailsInDatabase(
     relatedMemories = relatedRows.map(mapMemory);
   }
   const laterNotes = listLaterNotesInDatabase(database, id, contentMuseumId as string | null);
-  return { ...memory, images, relatedMemories, laterNotes };
+  const eventDate = !publicOnly && museumId ? readNullableString(ownership, "event_date") : null;
+  return { ...memory, eventDate, images, relatedMemories, laterNotes };
+}
+
+export function listAnniversaries(
+  database: ReturnType<typeof getDatabase>,
+  museumId: string,
+  today: string,
+) {
+  return database
+    .prepare(`
+    SELECT m.id, m.title, m.event_date, p.optimized_storage_key AS cover
+    FROM memories m
+    LEFT JOIN memory_images i ON i.memory_id=m.id AND i.museum_id=m.museum_id AND i.is_cover=1
+    LEFT JOIN uploaded_photos p ON p.museum_id=m.museum_id AND p.optimized_storage_key=i.storage_key AND p.trashed_at IS NULL
+    WHERE m.museum_id=? AND m.trashed_at IS NULL AND m.event_date IS NOT NULL
+      AND substr(m.event_date, 6)=? AND m.event_date < ?
+    ORDER BY m.event_date DESC, m.id DESC LIMIT 3
+  `)
+    .all(museumId, today.slice(5), today)
+    .map((row) => ({
+      id: readString(row, "id"),
+      title: readString(row, "title"),
+      eventDate: readString(row, "event_date"),
+      coverKey: readNullableString(row, "cover"),
+    }));
 }
 
 export function listLaterNotesInDatabase(database: ReturnType<typeof getDatabase>, memoryId: string, museumId: string | null, trashed = false): LaterNote[] {

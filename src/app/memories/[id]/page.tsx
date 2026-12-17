@@ -79,6 +79,11 @@ export default async function MemoryExhibitionPage({
           <p className="eyebrow">{copy.exhibition.label}</p>
           <p className="exhibition-stage">{memory.stageTitle ?? copy.common.uncategorized}</p>
           <h1>{memory.title}</h1>
+          {memory.eventDate && (
+            <p className="memory-event-date">
+              发生于 <time dateTime={memory.eventDate}>{memory.eventDate}</time>
+            </p>
+          )}
           <MemoryAttribution memory={memory} />
           <MemorySavedNotice
             userId={scope.userId}

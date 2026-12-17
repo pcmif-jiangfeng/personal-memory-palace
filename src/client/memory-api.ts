@@ -2,6 +2,7 @@ import { requestJson } from "./http-client.ts";
 import { memoryMuseumUrl } from "./memory-museum-url.ts";
 
 export interface CreateMemoryInput {
+  eventDate?: string | null;
   title: string;
   story: string;
   stageId: string | null;
@@ -11,6 +12,7 @@ export interface CreateMemoryInput {
 }
 
 export interface MemoryDetailsInput {
+  eventDate?: string | null;
   version: number;
   title: string;
   story: string;

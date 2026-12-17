@@ -4,6 +4,9 @@ import { initializeDatabase } from "../src/data/database.ts";
 import { createUserInDatabase } from "../src/data/user-repository.ts";
 import { createMuseumInDatabase } from "../src/data/museum-repository.ts";
 import { createMemoryInDatabase } from "../src/data/memory-write-repository.ts";
+import { listAnniversaries } from "../src/data/memory-repository.ts";
+import { updateMemoryDetailsInDatabase } from "../src/data/management-repository.ts";
+import { museumToday } from "../src/domain/memory-date.ts";
 import { deleteDraft, listDrafts, readDraft, saveDraft } from "../src/data/memory-drafts.ts";
 
 function fixture() {
@@ -45,6 +48,36 @@ const input = {
   photoIds: ["own-photo"],
   coverPhotoId: "own-photo",
 };
+
+test("anniversaries use the event day in China, never the upload date or another museum", () => {
+  const { db, museums, users } = fixture();
+  try {
+    assert.equal(museumToday(new Date("2024-02-28T16:00:00Z")), "2024-02-29");
+    const scope = { userId: users[0].id, museumId: museums[0].id };
+    const first = createMemoryInDatabase(db, { ...input, eventDate: "2020-02-29" }, scope);
+    createMemoryInDatabase(db, { ...input, eventDate: "2024-02-29" }, scope);
+    db.exec("UPDATE memories SET event_date='2016-02-29' WHERE id='other-memory'");
+    const today = () => listAnniversaries(db, scope.museumId, "2024-02-29");
+    assert.deepEqual(
+      today().map((item) => item.id),
+      [first.id],
+    );
+    assert.deepEqual(listAnniversaries(db, scope.museumId, "2023-02-28"), []);
+    updateMemoryDetailsInDatabase(db, first.id, { title: "edited", story: "text" });
+    assert.equal(today()[0].title, "edited");
+    db.prepare("UPDATE memories SET trashed_at='now' WHERE id=?").run(first.id);
+    assert.deepEqual(today(), []);
+    db.prepare("UPDATE memories SET trashed_at=NULL WHERE id=?").run(first.id);
+    updateMemoryDetailsInDatabase(db, first.id, {
+      title: "edited",
+      story: "text",
+      eventDate: null,
+    });
+    assert.deepEqual(today(), []);
+  } finally {
+    db.close();
+  }
+});
 
 test("a private draft belongs to its author even in a shared museum", () => {
   const { db, users, museums } = fixture();

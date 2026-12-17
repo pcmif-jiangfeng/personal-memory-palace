@@ -14,6 +14,7 @@ import {
 } from "@/client/memory-api";
 import type { WorkspacePhotoView } from "@/contracts/photo";
 import type { LaterNote, MemoryDetails, MemorySummary, Stage } from "@/domain/models";
+import { MemoryDateField } from "./memory-date-field";
 import { LaterNoteControls } from "@/components/later-note-controls";
 import { ShareManager } from "@/components/share-manager";
 import { copy } from "@/i18n/zh-CN";
@@ -45,6 +46,7 @@ export function MemoryManagement({
   const router = useRouter();
   const [title, setTitle] = useState(memory.title);
   const [story, setStory] = useState(memory.story);
+  const [eventDate, setEventDate] = useState(memory.eventDate ?? null);
   const [stageId, setStageId] = useState(memory.stageId ?? "");
   // The draft keeps its loaded version even if another control refreshes the page data.
   const [draftVersion, setDraftVersion] = useState(memory.version);
@@ -126,6 +128,7 @@ export function MemoryManagement({
                     await updateMemoryDetails(memory.id, {
                       title,
                       story,
+                      eventDate,
                       stageId: stageId || null,
                       version: draftVersion,
                     }),
@@ -137,6 +140,7 @@ export function MemoryManagement({
             <label className="form-field">
               <span>{copy.editor.memoryTitle}</span>
               <input
+                name="title"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 required
@@ -152,6 +156,7 @@ export function MemoryManagement({
                 rows={8}
               />
             </label>
+            <MemoryDateField value={eventDate} onChange={setEventDate} />
             <label className="form-field">
               <span>{copy.editor.stage}</span>
               <select value={stageId} onChange={(event) => setStageId(event.target.value)}>

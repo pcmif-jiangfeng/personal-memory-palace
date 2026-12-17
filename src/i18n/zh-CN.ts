@@ -251,7 +251,7 @@ export const copy = {
     story: "Story",
     storyHint: "照片里没拍到的，你还记得什么？",
     storyPlaceholder: "从一句话开始就好。游到岸边时，天刚好亮了。",
-    more: "选择人生章节或关联记忆（可跳过）",
+    more: "发生日期、人生章节与关联记忆（可跳过）",
     savedDraft: "草稿暂存在此标签页，关闭或退出账号后不保留。",
     recoveredDraft: "已恢复此标签页的草稿，尚未保存到博物馆。",
     draftFailed: "浏览器无法暂存草稿，请在离开前保存记忆。",

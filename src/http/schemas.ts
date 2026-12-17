@@ -1,4 +1,5 @@
 import { ApiError } from "./errors.ts";
+import { isMemoryDate, museumToday } from "../domain/memory-date.ts";
 import {
   EXHIBIT_DESCRIPTION_MAX_LENGTH,
   EXHIBIT_TITLE_MAX_LENGTH,
@@ -197,6 +198,12 @@ export async function parseStageInput(request: Request, requireVersion = false) 
   };
 }
 
+function parseEventDate(value: unknown) {
+  if (value === undefined || value === null) return value;
+  if (!isMemoryDate(value) || value > museumToday()) throw new ApiError("INVALID_EVENT_DATE", 400);
+  return value;
+}
+
 function draftReference(input: JsonObject) {
   if (input.draftId === undefined && input.draftVersion === undefined) return undefined;
   const id = stringValue(input, "draftId", { required: true, maxLength: MAX_IDENTIFIER_LENGTH })!;
@@ -216,6 +223,7 @@ export async function parseCreateMemory(request: Request, draft = false) {
   const input = await readJsonObject(request);
   return {
     draftRef: draftReference(input),
+    eventDate: parseEventDate(input.eventDate),
     title:
       stringValue(input, "title", {
         required: !draft,
@@ -263,6 +271,7 @@ export async function parseMemoryAction(request: Request) {
       version: input.version as number,
       title: stringValue(input, "title", { required: true, maxLength: MEMORY_TITLE_MAX_LENGTH })!,
       story: stringValue(input, "story", { required: true, maxLength: MEMORY_STORY_MAX_LENGTH })!,
+      ...(input.eventDate === undefined ? {} : { eventDate: parseEventDate(input.eventDate) }),
       stageId: optionalIdentifier(input, "stageId"),
     } as const;
   }

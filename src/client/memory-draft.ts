@@ -1,4 +1,5 @@
 import type { CreateMemoryInput } from "./memory-api";
+import { isMemoryDate } from "../domain/memory-date.ts";
 
 const prefix = "palace:new-memory:";
 
@@ -13,6 +14,7 @@ export function parseDraft(raw: string): MemoryDraft | null {
   if (
     typeof value?.title !== "string" ||
     typeof value.story !== "string" ||
+    (value.eventDate != null && !isMemoryDate(value.eventDate)) ||
     typeof value.coverPhotoId !== "string" ||
     !(value.stageId === null || typeof value.stageId === "string") ||
     !Array.isArray(value.relatedMemoryIds) ||

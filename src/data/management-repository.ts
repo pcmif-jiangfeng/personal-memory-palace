@@ -14,6 +14,7 @@ import { ApiError } from "../http/errors.ts";
 import { redactMemoryAuditInDatabase, redactObjectAuditInDatabase } from "./audit-content-redaction.ts";
 
 export interface UpdateMemoryDetailsInput {
+  eventDate?: string | null;
   version?: number;
   title: string;
   story: string;
@@ -50,9 +51,12 @@ export function updateMemoryDetailsInDatabase(
 
     const result = database
       .prepare(
-        "UPDATE memories SET title = ?, story = ?, stage_id = ?, updated_at = ?, version = version + 1 WHERE id = ? AND (? IS NULL OR version = ?)",
+        `UPDATE memories SET title = ?, story = ?, stage_id = ?,
+         event_date = CASE WHEN ? THEN ? ELSE event_date END,
+         updated_at = ?, version = version + 1 WHERE id = ? AND (? IS NULL OR version = ?)`,
       )
-      .run(title, story, stageId, new Date().toISOString(), memoryId, input.version ?? null, input.version ?? null);
+      .run(title, story, stageId, Number(input.eventDate !== undefined), input.eventDate ?? null,
+        new Date().toISOString(), memoryId, input.version ?? null, input.version ?? null);
     if (!result.changes) throw new ApiError("MEMORY_VERSION_CONFLICT", 409);
   });
 }

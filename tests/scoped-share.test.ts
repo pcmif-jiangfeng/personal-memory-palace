@@ -47,6 +47,7 @@ test("a shared link follows accepted member edits but not stale or departed memb
       action: "details" as const,
       title: "Member revision",
       story: "Updated live story",
+      eventDate: "2016-08-14",
       stageId: null,
       version: loaded.version,
     };
@@ -54,6 +55,11 @@ test("a shared link follows accepted member edits but not stale or departed memb
     const shared = getSharedMemoryInDatabase(db, token)!;
     assert.equal(shared.title, edit.title);
     assert.equal(shared.story, edit.story);
+    assert.equal(shared.eventDate, null);
+    assert.equal(
+      findMemoryDetailsInDatabase(db, "own", false, owner.museumId)?.eventDate,
+      edit.eventDate,
+    );
     assert.throws(() => manageScopedMemory(db, owner, "own", { ...edit, title: "Stale" }));
     assert.deepEqual(getSharedMemoryInDatabase(db, token), shared);
     db.prepare(

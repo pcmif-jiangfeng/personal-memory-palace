@@ -533,6 +533,18 @@ const migrations: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 40,
+    migrate(database) {
+      if (!hasColumn(database, "memories", "id")) return;
+      if (!hasColumn(database, "memories", "event_date"))
+        database.exec("ALTER TABLE memories ADD COLUMN event_date TEXT");
+      if (hasColumn(database, "memories", "museum_id") && hasColumn(database, "memories", "trashed_at"))
+        database.exec(`CREATE INDEX IF NOT EXISTS memory_anniversaries
+          ON memories(museum_id, substr(event_date, 6), event_date DESC)
+          WHERE trashed_at IS NULL AND event_date IS NOT NULL`);
+    },
+  },
 ];
 
 export function runDatabaseMigrations(database: DatabaseSync): void {

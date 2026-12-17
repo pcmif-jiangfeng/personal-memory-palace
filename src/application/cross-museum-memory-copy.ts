@@ -40,10 +40,10 @@ export async function copyMemoryToMuseum(
       const id = randomUUID();
       const now = new Date().toISOString();
       db.prepare(
-        `INSERT INTO memories (id,museum_id,title,story,visibility,is_public,
+        `INSERT INTO memories (id,museum_id,title,story,event_date,visibility,is_public,
       created_at,updated_at,created_by_user_id,last_edited_by_user_id)
-      VALUES (?,?,?,?,'private',0,?,?,?,?)`,
-      ).run(id, targetMuseumId, memory.title, memory.story, now, now, source.userId, source.userId);
+      VALUES (?,?,?,?,?,'private',0,?,?,?,?)`,
+      ).run(id, targetMuseumId, memory.title, memory.story, memory.eventDate ?? null, now, now, source.userId, source.userId);
       const insertImage = db.prepare(`INSERT INTO memory_images (id,museum_id,memory_id,storage_key,
       alt_text,exhibit_title,exhibit_description,sort_order,is_cover,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)`);
       for (const [index, image] of memory.images.entries()) {

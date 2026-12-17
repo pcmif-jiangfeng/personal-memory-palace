@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { writeFileSync } from "node:fs";
 import sharp from "sharp";
+import { museumToday } from "../src/domain/memory-date.ts";
 import { museumPhotoStorageKey } from "../src/data/photo-access.ts";
 
 export async function verifyGallery({ db, directory, museumId, origin, url, key, cookie }) {
@@ -163,15 +164,28 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     assert.equal(await page.locator(".editor-photo").count(), 1);
     await page.locator(".memory-form input[name=title]").fill("雨天");
     await page.locator(".memory-form textarea").fill("雨停了。");
+    const eventDate = "2000" + museumToday().slice(4);
+    await page.locator(".memory-options summary").tap();
+    await page.locator(".memory-form input[name=eventDate]").fill(eventDate);
     await page.locator(".memory-form button[type=submit]").tap();
     await page.waitForURL(/\/memories\/(?!new)/, { timeout: 8000 });
     await page.locator(".memory-saved-notice").waitFor({ timeout: 5000 });
     assert.match(await page.locator(".memory-saved-notice").innerText(), /1 张照片/);
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await page.locator(".memory-saved-notice").isVisible(), false);
+    assert.equal(await page.locator(".memory-event-date time").innerText(), eventDate);
+    const createdUrl = page.url();
     await page.goto(home, { waitUntil: "networkidle" });
+    assert.equal(await page.locator(".anniversaries time").getAttribute("datetime"), eventDate);
+    assert.equal(await page.locator(".anniversaries h3").innerText(), "雨天");
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+      false,
+    );
     assert.equal(await prompt.getByText("换一张照片").count(), 0);
     assert.ok(!(await write.getAttribute("href")).includes(selected));
+    await page.locator(".anniversaries a").tap();
+    await page.waitForURL(createdUrl);
     console.log(
       "PASS mobile story photo, switch, skip, member-only scope and exclusion after save",
     );

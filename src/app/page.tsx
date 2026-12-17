@@ -6,8 +6,10 @@ import { StageCarousel } from "@/components/stage-carousel";
 import Link from "next/link";
 import { getDatabase, getDataset } from "@/data/database";
 import { listDrafts } from "@/data/memory-drafts";
+import { museumToday } from "@/domain/memory-date";
 import {
   galleryOverview,
+  listAnniversaries,
   galleryPageSize,
   listMemorySummariesInMuseumInDatabase,
 } from "@/data/memory-repository";
@@ -44,6 +46,8 @@ export default async function LifeGalleryPage({
       : 1;
   const { stages, featured } = galleryOverview(getDatabase(), scope.museumId);
   const drafts = page === 1 ? listDrafts(getDatabase(), scope) : [];
+  const today = museumToday();
+  const anniversaries = page === 1 ? listAnniversaries(getDatabase(), scope.museumId, today) : [];
   const storyPhotos =
     page === 1
       ? listStoryPhotosInDatabase(getDatabase(), scope.museumId).map(({ id, key }) => ({
@@ -112,6 +116,39 @@ export default async function LifeGalleryPage({
           <div className="museum-hero-art museum-hero-art-empty" />
         )}
       </section>
+      {anniversaries.length > 0 && (
+        <section className="anniversaries section-shell" aria-labelledby="anniversary-title">
+          <div>
+            <p className="eyebrow">
+              {Number(today.slice(5, 7))} 月 {Number(today.slice(8))} 日
+            </p>
+            <h2 id="anniversary-title">往年今日</h2>
+          </div>
+          <div>
+            {anniversaries.map((item) => (
+              <a
+                key={item.id}
+                href={`/memories/${encodeURIComponent(item.id)}?museumId=${encodeURIComponent(scope.museumId)}`}
+              >
+                {item.coverKey && (
+                  <img
+                    loading="lazy"
+                    alt=""
+                    src={imageVariantUrl(imageStorage.resolve(item.coverKey).publicPath)}
+                  />
+                )}
+                <div>
+                  <time dateTime={item.eventDate}>
+                    {Number(today.slice(0, 4)) - Number(item.eventDate.slice(0, 4))} 年前的今天
+                  </time>
+                  <h3>{item.title}</h3>
+                </div>
+                <span aria-hidden="true">→</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
       {storyPhotos.length > 0 && (
         <StoryPhoto
           key={scope.museumId}

@@ -29,7 +29,7 @@ function fixture(t: test.TestContext) {
   const file = path.join(source, "palace.sqlite");
   const db = initializeDatabase(file, false);
   db.exec(
-    "DROP TABLE memory_drafts; DROP INDEX photo_catalog_page; DELETE FROM schema_migrations WHERE version>=38",
+    "DROP INDEX memory_anniversaries; ALTER TABLE memories DROP COLUMN event_date; DROP TABLE memory_drafts; DROP INDEX photo_catalog_page; DELETE FROM schema_migrations WHERE version>=38",
   );
   db.prepare(
     "INSERT INTO uploaded_photos(id,original_name,mime_type,optimized_storage_key,width,height,created_at) VALUES('p','photo','image/webp',?,1,1,'now')",
@@ -53,7 +53,7 @@ test("upgrade a verified copy only, preserving the old database, uploads and pri
   );
   const copy = new DatabaseSync(path.join(candidate, "palace.sqlite"), { readOnly: true });
   try {
-    assert.equal(copy.prepare("SELECT max(version) v FROM schema_migrations").get()?.v, 39);
+    assert.equal(copy.prepare("SELECT max(version) v FROM schema_migrations").get()?.v, 40);
   } finally {
     copy.close();
   }
@@ -89,7 +89,7 @@ for (const version of [36, 37]) {
           .get()?.n,
         2,
       );
-      assert.equal(copy.prepare("SELECT MAX(version) v FROM schema_migrations").get()?.v, 39);
+      assert.equal(copy.prepare("SELECT MAX(version) v FROM schema_migrations").get()?.v, 40);
     } finally {
       copy.close();
     }
@@ -111,6 +111,10 @@ test("a schema 38 server upgrades private drafts on the candidate alone", async 
   });
   try {
     assert.equal(copy.prepare("SELECT count(*) n FROM memory_drafts").get()?.n, 0);
+    assert.equal(copy.prepare("SELECT MAX(version) v FROM schema_migrations").get()?.v, 40);
+    assert.ok(
+      copy.prepare("SELECT 1 FROM pragma_table_info('memories') WHERE name='event_date'").get(),
+    );
   } finally {
     copy.close();
   }

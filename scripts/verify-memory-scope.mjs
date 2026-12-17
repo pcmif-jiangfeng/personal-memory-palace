@@ -646,6 +646,8 @@ try {
     );
     assert.equal(await page.locator(".memory-options").evaluate((el) => el.open), false);
     await page.locator(".memory-form input[name=title]").fill("");
+    await page.locator(".memory-options summary").click();
+    await page.locator(".memory-form input[name=eventDate]").fill("2012-02-29");
     await page.getByRole("button", { name: "保存私人草稿" }).click();
     await page.waitForURL(/draft=/, { timeout: 8000 });
     const privateUrl = page.url();
@@ -668,6 +670,10 @@ try {
     ]);
     const otherTab = await context.newPage();
     await otherTab.goto(privateUrl, { waitUntil: "networkidle" });
+    assert.equal(
+      await otherTab.locator(".memory-form input[name=eventDate]").inputValue(),
+      "2012-02-29",
+    );
     assert.equal(
       await otherTab.locator(".memory-form input[name=title]").inputValue(),
       "Browser photo Memory",
@@ -701,13 +707,15 @@ try {
       await page.screenshot({ path: process.env.PALACE_TEST_PHOTO_SCREENSHOT, fullPage: true });
     assert.deepEqual(errors, []);
     await page.goto(`${base}/memories/own?museumId=${museumA}`, { waitUntil: "networkidle" });
-    await page.locator(".memory-details-form input").fill("Browser edited");
+    await page.locator(".memory-details-form input[name=title]").fill("Browser edited");
+    await page.locator(".memory-details-form input[name=eventDate]").fill("2017-03-18");
     const saved = page.waitForResponse(
       (response) =>
         response.url().includes("/api/memories/own") && response.request().method() === "POST",
     );
     await page.getByRole("button", { name: "保存基本信息", exact: true }).click();
     assert.equal((await saved).status(), 200);
+    await page.locator('.memory-event-date time[datetime="2017-03-18"]').waitFor();
     assert.equal(
       db.prepare("SELECT title FROM memories WHERE id='own'").get().title,
       "Browser edited",
@@ -740,8 +748,8 @@ try {
       if (message.type() === "error") errors.push(message.text());
     });
     await ownerPage.goto(`${base}/memories/own?museumId=${museumA}`, { waitUntil: "networkidle" });
-    await page.locator(".memory-details-form input").fill("Collaborator stale draft");
-    await ownerPage.locator(".memory-details-form input").fill("Owner latest content");
+    await page.locator(".memory-details-form input[name=title]").fill("Collaborator stale draft");
+    await ownerPage.locator(".memory-details-form input[name=title]").fill("Owner latest content");
     const ownerSaved = ownerPage.waitForResponse(
       (response) =>
         response.url().includes("/api/memories/own") && response.request().method() === "POST",
@@ -759,7 +767,7 @@ try {
     await conflictAlert.waitFor();
     assert.match(await conflictAlert.innerText(), /草稿仍保留/);
     assert.equal(
-      await page.locator(".memory-details-form input").inputValue(),
+      await page.locator(".memory-details-form input[name=title]").inputValue(),
       "Collaborator stale draft",
     );
     assert.equal(
@@ -780,15 +788,17 @@ try {
     page.once("dialog", (dialog) => dialog.dismiss());
     await page.getByRole("button", { name: "重新加载最新内容", exact: true }).click();
     assert.equal(
-      await page.locator(".memory-details-form input").inputValue(),
+      await page.locator(".memory-details-form input[name=title]").inputValue(),
       "Collaborator stale draft",
     );
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "重新加载最新内容", exact: true }).click();
     await page.waitForFunction(
-      () => document.querySelector(".memory-details-form input")?.value === "Owner latest content",
+      () =>
+        document.querySelector(".memory-details-form input[name=title]")?.value ===
+        "Owner latest content",
     );
-    await page.locator(".memory-details-form input").fill("Collaborator reloaded save");
+    await page.locator(".memory-details-form input[name=title]").fill("Collaborator reloaded save");
     const reloadedSave = page.waitForResponse(
       (response) =>
         response.url().includes("/api/memories/own") && response.request().method() === "POST",

@@ -17,6 +17,7 @@ import {
 } from "../domain/rules.ts";
 
 export interface CreateMemoryInput {
+  eventDate?: string | null;
   draftRef?: DraftRef;
   title: string;
   story: string;
@@ -121,8 +122,8 @@ export function createMemoryInDatabase(
     database
       .prepare(
         `INSERT INTO memories
-      (id, museum_id, stage_id, title, story, visibility, created_at, updated_at, created_by_user_id, last_edited_by_user_id)
-      VALUES (?, ?, ?, ?, ?, 'private', ?, ?, ?, ?)`,
+      (id, museum_id, stage_id, title, story, event_date, visibility, created_at, updated_at, created_by_user_id, last_edited_by_user_id)
+      VALUES (?, ?, ?, ?, ?, ?, 'private', ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -130,6 +131,7 @@ export function createMemoryInDatabase(
         input.stageId || null,
         title,
         story,
+        input.eventDate ?? null,
         now,
         now,
         scope?.userId ?? null,
