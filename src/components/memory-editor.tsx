@@ -6,6 +6,7 @@ import { MEMORY_STORY_MAX_LENGTH, MEMORY_TITLE_MAX_LENGTH } from "@/domain/rules
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createMemory } from "@/client/memory-api";
+import { markMemorySaved } from "./memory-saved-notice";
 import { ClientApiError, requestJson } from "@/client/http-client";
 import type { readDraft } from "@/data/memory-drafts";
 import { memoryMuseumUrl } from "@/client/memory-museum-url";
@@ -193,6 +194,7 @@ function DraftEditor({
         authorId,
       );
       clearDraft();
+      markMemorySaved(authorId, museumId, result.id);
       router.push(memoryMuseumUrl(`/memories/${result.id}`, museumId));
       router.refresh();
     } catch (err) {

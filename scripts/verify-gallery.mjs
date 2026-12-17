@@ -165,6 +165,10 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     await page.locator(".memory-form textarea").fill("雨停了。");
     await page.locator(".memory-form button[type=submit]").tap();
     await page.waitForURL(/\/memories\/(?!new)/, { timeout: 8000 });
+    await page.locator(".memory-saved-notice").waitFor({ timeout: 5000 });
+    assert.match(await page.locator(".memory-saved-notice").innerText(), /1 张照片/);
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await page.locator(".memory-saved-notice").isVisible(), false);
     await page.goto(home, { waitUntil: "networkidle" });
     assert.equal(await prompt.getByText("换一张照片").count(), 0);
     assert.ok(!(await write.getAttribute("href")).includes(selected));

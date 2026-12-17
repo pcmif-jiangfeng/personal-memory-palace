@@ -16,6 +16,7 @@ import { memoryMuseumUrl } from "@/client/memory-museum-url";
 import { PhotoViewer } from "@/components/photo-viewer";
 import { MemoryExhibition } from "@/components/memory-exhibition";
 import { MemoryAttribution } from "@/components/memory-attribution";
+import { MemorySavedNotice } from "@/components/memory-saved-notice";
 
 export const dynamic = "force-dynamic";
 
@@ -79,6 +80,13 @@ export default async function MemoryExhibitionPage({
           <p className="exhibition-stage">{memory.stageTitle ?? copy.common.uncategorized}</p>
           <h1>{memory.title}</h1>
           <MemoryAttribution memory={memory} />
+          <MemorySavedNotice
+            userId={scope.userId}
+            museumId={scope.museumId}
+            id={memory.id}
+            stageTitle={memory.stageTitle}
+            count={memory.images.length}
+          />
         </div>
         {imagePath ? (
           <figure className="exhibition-hero">
