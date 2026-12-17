@@ -72,12 +72,14 @@ function decodeCreatedMemory(value: unknown): { id: string } {
   return { id: memory.id };
 }
 
-function decodeRecall(value: unknown): { id: string } | null {
+function decodeRecall(value: unknown) {
   const memory = readRecord(value).memory;
   if (memory === null) return null;
   const record = readRecord(memory);
-  if (typeof record.id !== "string") throw new TypeError("Expected a recalled memory");
-  return { id: record.id };
+  const { id, title, story } = record;
+  if (typeof id !== "string" || typeof title !== "string" || typeof story !== "string")
+    throw new TypeError("Expected a recalled memory");
+  return { id, title, story };
 }
 
 function performMemoryAction(
@@ -130,7 +132,11 @@ export function setMemoryPublic(memoryId: string, isPublic: boolean): Promise<nu
   return saveMemoryAction(memoryId, { action: "publication", isPublic });
 }
 
-export function addMemoryNote(memoryId: string, content: string, museumId: string): Promise<number> {
+export function addMemoryNote(
+  memoryId: string,
+  content: string,
+  museumId: string,
+): Promise<number> {
   return saveMemoryAction(memoryId, { action: "note", content }, undefined, museumId);
 }
 
@@ -203,6 +209,6 @@ export function updateMemoryExhibitMetadata(
   );
 }
 
-export function recallMemory(): Promise<{ id: string } | null> {
-  return requestJson(memoryMuseumUrl("/api/recall"), { cache: "no-store" }, decodeRecall);
+export function recallMemory(museumId?: string) {
+  return requestJson(memoryMuseumUrl("/api/recall", museumId), { cache: "no-store" }, decodeRecall);
 }

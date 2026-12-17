@@ -1,0 +1,290 @@
+body:has(.hall) {
+  background: #19131c;
+  overflow: hidden;
+}
+body:has(.hall) :is(.site-header, .site-footer) {
+  display: none;
+}
+body:has(.hall) .background-music {
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: auto;
+}
+body:has(.hall) .background-music-toggle {
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  background: #271926ec;
+  border: 1px solid #be925f;
+}
+body:has(.hall) .background-music-symbol {
+  color: #ffda91;
+  font-size: 1.1rem;
+}
+body:has(.hall) .background-music-toggle span:last-child {
+  display: none;
+}
+.hall {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff2ce;
+  background: radial-gradient(ellipse, #58322c, #17121d 75%);
+  isolation: isolate;
+}
+.hall canvas {
+  width: min(100vw, 210dvh);
+  height: min(100dvh, 215vw);
+  touch-action: none;
+  image-rendering: pixelated;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.hall-header,
+.hall-controls {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  justify-content: space-between;
+  left: max(1rem, env(safe-area-inset-left));
+  right: max(1rem, env(safe-area-inset-right));
+  pointer-events: none;
+}
+.hall-header {
+  top: max(1rem, env(safe-area-inset-top));
+  right: calc(max(1rem, env(safe-area-inset-right)) + 54px);
+  align-items: flex-start;
+}
+.hall-title,
+.hall-header a,
+.hall-controls button,
+.hall-keys,
+.hall-touch {
+  background: linear-gradient(#382432ed, #201926f5);
+  border: 1px solid #bc905c;
+  box-shadow:
+    0 3px #25141cc9,
+    inset 0 0 0 3px #30202a;
+  color: #ffedc5;
+  border-radius: 7px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font:
+    0.89rem/1.4 "Microsoft YaHei",
+    sans-serif;
+  padding: 0.55rem 1rem;
+}
+.hall-title {
+  gap: 0.75rem;
+  min-width: 0;
+  max-width: min(21rem, 52vw);
+  justify-content: start;
+}
+.hall-title > div {
+  min-width: 0;
+}
+.hall-title > span {
+  font: 1.8rem Georgia;
+  color: #ffdc85;
+}
+.hall-title h1 {
+  font:
+    600 1.1rem/1.4 Georgia,
+    "Songti SC",
+    serif;
+  letter-spacing: 0.16em;
+  margin: 0;
+}
+.hall-title small {
+  color: #e0ba8e;
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.hall-controls {
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+.hall button,
+.hall a {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.hall-header a {
+  white-space: nowrap;
+}
+.hall-controls button:hover,
+.hall-header a:hover {
+  border-color: #ffe495;
+  color: #fff8e6;
+}
+.hall-controls .hall-interact {
+  background: linear-gradient(#ffe6a6, #ebb761);
+  color: #41222a;
+  border-color: #ffd077;
+  gap: 0.55rem;
+  font-weight: 600;
+  box-shadow:
+    0 3px #66322b,
+    inset 0 0 0 2px #ad6734;
+}
+.hall-controls .hall-interact:hover {
+  color: #311b23;
+  filter: brightness(1.1);
+}
+.hall :focus-visible {
+  outline: 3px solid #ffe890;
+  outline-offset: 3px;
+}
+.hall-keys,
+.hall-touch {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: #f7dca2;
+  font-size: 0.82rem;
+}
+.hall kbd {
+  font: 600 0.82rem/1.5 monospace;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0 5px;
+  margin-right: 0.45rem;
+}
+.hall-interact kbd {
+  margin: 0;
+}
+.hall-touch {
+  display: none;
+}
+.hall-dialog {
+  background: #fff7e5;
+  color: #35202a;
+  width: min(90vw, 29rem);
+  max-height: 82dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 4px solid #523039;
+  outline: 2px solid #d7a258;
+  box-shadow:
+    0 20px 80px #200d20aa,
+    inset 0 0 0 2px #e7c186;
+  padding: 1rem 1.5rem 1.6rem;
+  overflow-wrap: anywhere;
+}
+.hall-dialog::backdrop {
+  background: #180f20a1;
+  backdrop-filter: blur(3px);
+}
+.hall-dialog :focus-visible {
+  outline-color: #96562c;
+}
+.hall-dialog-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #ddbd8c;
+  margin-bottom: 1rem;
+}
+.hall-dialog h2 {
+  color: #87522e;
+  letter-spacing: 0.14em;
+  font-size: 1rem;
+  margin: 0;
+}
+.hall-dialog h3 {
+  font:
+    normal 1.75rem/1.35 Georgia,
+    "Songti SC",
+    serif;
+  margin: 1rem 0;
+}
+.hall-dialog p {
+  line-height: 1.9;
+  white-space: pre-wrap;
+  font-size: 0.95rem;
+}
+.hall-dialog button {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  min-height: 44px;
+}
+.hall-dialog-title button {
+  width: 44px;
+  font-size: 1.6rem;
+}
+.hall-dialog .hall-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #ead6b8;
+  overflow-wrap: anywhere;
+}
+.hall-dialog .hall-row:hover {
+  color: #84422c;
+  background: #f4e7c9;
+}
+.hall-dialog .hall-action {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.8rem 1rem;
+  margin-top: 0.75rem;
+  color: #ffedc5;
+  background: #382432;
+}
+.hall-photo {
+  width: 100%;
+  max-height: 36dvh;
+  object-fit: contain;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .hall-keys,
+  .hall-interact kbd {
+    display: none;
+  }
+  .hall-touch {
+    display: flex;
+    min-height: 0;
+    background: none;
+    box-shadow: none;
+    border: none;
+    bottom: 3rem;
+    text-shadow:
+      0 1px 3px #170f19,
+      0 1px 6px #170f19;
+    color: #fff4ca;
+  }
+  .hall-title,
+  .hall-header a,
+  .hall-controls button {
+    padding: 0.45rem 0.7rem;
+    font-size: 0.83rem;
+  }
+  .hall-title h1 {
+    font-size: 1rem;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+  .hall-title > span {
+    display: none;
+  }
+  .hall-title small {
+    max-width: 32vw;
+  }
+}
+@media (max-height: 520px) {
+  .hall-touch,
+  .hall-title small {
+    display: none;
+  }
+}

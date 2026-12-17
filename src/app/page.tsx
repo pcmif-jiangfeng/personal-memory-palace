@@ -126,14 +126,18 @@ export default async function LifeGalleryPage({
               </details>
             )}
           </div>
-          {(memoryCount > 0 || stages.length > 0) && (
-            <nav className="gallery-guide" aria-label="馆内导览">
-              {anniversaries.length > 0 && <a href="#anniversaries">往年今日</a>}
-              {memoryCount > 0 && <a href="#recall">时间齿轮</a>}
-              {stages.length > 0 && <a href="#stage-shelf">{copy.gallery.stages}</a>}
-              {memoryCount > 0 && <a href="#collection">{copy.gallery.memories}</a>}
-            </nav>
-          )}
+          <nav className="gallery-guide" aria-label="馆内导览">
+            <Link
+              className="hall-entry"
+              href={`/hall?museumId=${encodeURIComponent(scope.museumId)}`}
+            >
+              <span aria-hidden="true">✦</span> 漫游大厅
+            </Link>
+            {anniversaries.length > 0 && <a href="#anniversaries">往年今日</a>}
+            {memoryCount > 0 && <a href="#recall">时间齿轮</a>}
+            {stages.length > 0 && <a href="#stage-shelf">{copy.gallery.stages}</a>}
+            {memoryCount > 0 && <a href="#collection">{copy.gallery.memories}</a>}
+          </nav>
         </div>
         {coverKey && (
           <figure className="entrance-print">

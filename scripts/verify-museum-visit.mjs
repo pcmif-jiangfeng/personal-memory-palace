@@ -146,6 +146,12 @@ try {
   assert.match(url, /^\/visit\/[A-Za-z0-9_-]{43}$/);
   assert.equal((await (await configure("POST")).json()).url, url);
   const token = url.split("/").pop();
+  const hall = "/hall?museumId=" + museumId;
+  assert.equal((await get(hall)).headers.get("location"), "/account/login");
+  assert.equal((await get(hall, cookies[1])).status, 404);
+  const hallHtml = await (await get(hall, cookies[2])).text();
+  assert.ok(hallHtml.includes("a-private-story"));
+  assert.ok(!hallHtml.includes("b-private-story"));
   if (process.env.PALACE_TEST_PLAYWRIGHT) {
     const { verifyGallery } = await import("./verify-gallery.mjs");
     await verifyGallery({ db, directory, museumId, origin, url, key: keys[0], cookie: cookies[0] });
@@ -165,6 +171,7 @@ try {
   for (const text of [
     "b-memory-title",
     "b-private-story",
+    'href="/hall',
     'href="/workspace',
     'href="/trash',
     users[0].email,

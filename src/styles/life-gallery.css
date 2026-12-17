@@ -57,6 +57,14 @@
   color: var(--accent);
   font-size: 0.9rem;
 }
+.gallery-guide .hall-entry {
+  color: var(--ink);
+  font-weight: 600;
+}
+.hall-entry span {
+  margin-right: 0.2rem;
+  color: var(--accent);
+}
 .gallery-guide a:hover,
 .private-drafts a:hover {
   text-decoration: underline;
