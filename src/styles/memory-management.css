@@ -31,10 +31,43 @@
 .story-hall > p {
   margin: 0;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font:
     400 clamp(1.12rem, 2vw, 1.42rem)/2.05 Georgia,
     "Songti SC",
     serif;
+}
+.story-note-link {
+  grid-column: -2 / -1;
+  justify-self: start;
+  padding-block: 0.8rem;
+  color: var(--accent);
+  border-bottom: 1px solid var(--brass);
+}
+.later-notes-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.later-notes-body .later-note p {
+  white-space: pre-wrap;
+}
+.later-note-composer {
+  margin-top: 1.6rem;
+}
+.later-note-composer textarea {
+  scroll-margin-block: min(14rem, 36vh) 5rem;
+}
+.later-note-composer .field-help {
+  margin: 0.5rem 0 1rem;
+  line-height: 1.6;
+}
+.later-note-composer [role="status"] {
+  color: var(--accent);
+}
+.later-note-composer :focus-visible,
+.story-note-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 .exhibition-section {
   margin-top: 0;

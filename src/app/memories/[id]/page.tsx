@@ -12,6 +12,8 @@ import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
 import { imageVariantUrl } from "@/components/image-variant-url";
 import { MemoryManagement } from "@/components/memory-management";
+import { MemoryVersionProvider } from "@/components/memory-version";
+import { LaterNoteComposer } from "@/components/later-note-composer";
 import { listScopedTrashedLaterNotes } from "@/data/scoped-later-note";
 import { memoryPageScope } from "@/memory-page-scope";
 import { requireMemoryAccessInDatabase } from "@/data/memory-access";
@@ -123,6 +125,9 @@ export default async function MemoryExhibitionPage({
           <h2>{copy.exhibition.story}</h2>
         </div>
         <p>{memory.story}</p>
+        <a href="#new-note" className="story-note-link">
+          写下今天的感受 ↓
+        </a>
       </section>
       {memory.images.length > 0 ? (
         <section className="exhibition-section exhibition-gallery-section section-shell">
@@ -151,94 +156,98 @@ export default async function MemoryExhibitionPage({
           </div>
         </section>
       ) : null}
-      <section className="exhibition-section later-notes-hall section-shell">
-        <div className="exhibition-section-heading">
-          <span>03</span>
-          <h2>{copy.exhibition.laterNotes}</h2>
-        </div>
-        {memory.laterNotes.length > 0 ? (
-          <div className="later-notes-list">
-            {memory.laterNotes.map((note) => (
-              <article className="later-note" key={note.id}>
-                <time>
-                  {new Intl.DateTimeFormat("zh-CN", { dateStyle: "long" }).format(
-                    new Date(note.createdAt),
-                  )}
-                </time>
-                <p>{note.content}</p>
-                <p className="field-help">作者：{note.authorDisplayName || "历史作者未知"}</p>
-              </article>
-            ))}
+      <MemoryVersionProvider key={memory.id} initialVersion={memory.version}>
+        <section className="exhibition-section later-notes-hall section-shell">
+          <div className="exhibition-section-heading">
+            <span>03</span>
+            <h2>{copy.exhibition.laterNotes}</h2>
           </div>
-        ) : (
-          <p className="quiet-empty">{copy.exhibition.noLaterNotes}</p>
-        )}
-      </section>
-      {memory.relatedMemories.length > 0 ? (
-        <section className="exhibition-section">
-          <div className="section-shell">
-            <div className="exhibition-section-heading">
-              <span>04</span>
-              <h2>{copy.exhibition.related}</h2>
-            </div>
-            <div className="memory-grid related-memory-grid">
-              {memory.relatedMemories.map((related) => (
-                <MemoryCard key={related.id} memory={related} museumId={scope?.museumId} />
-              ))}
-            </div>
+          <div className="later-notes-body">
+            {memory.laterNotes.length > 0 ? (
+              <div className="later-notes-list">
+                {memory.laterNotes.map((note) => (
+                  <article className="later-note" key={note.id}>
+                    <time>
+                      {new Intl.DateTimeFormat("zh-CN", { dateStyle: "long" }).format(
+                        new Date(note.createdAt),
+                      )}
+                    </time>
+                    <p>{note.content}</p>
+                    <p className="field-help">作者：{note.authorDisplayName || "历史作者未知"}</p>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="quiet-empty">多年以后再看这一刻，你又想起了什么？</p>
+            )}
+            <LaterNoteComposer memoryId={memory.id} museumId={scope.museumId} />
           </div>
         </section>
-      ) : null}
-      {index >= 0 && (
-        <nav className="exhibition-pager section-shell" aria-label="连续翻阅记忆">
-          <a className="pager-return" href={collectionUrl(scope.museumId, page, year, memory.id)}>
-            返回{year ? `${year} 年馆藏` : "全部馆藏"} · {index + 1} / {sequence.length}
-          </a>
-          {previous && (
-            <Link
-              rel="prev"
-              href={exhibitionUrl(scope.museumId, previous.id, year)}
-              prefetch={false}
-            >
-              <small>← 上一段</small>
-              {previous.title}
-            </Link>
-          )}
-          {next && (
-            <Link rel="next" href={exhibitionUrl(scope.museumId, next.id, year)} prefetch={false}>
-              <small>下一段 →</small>
-              {next.title}
-            </Link>
-          )}
-        </nav>
-      )}
-      <footer className="exhibition-stage-hall">
-        <div className="section-shell">
-          <p>{copy.exhibition.stage}</p>
-          {memory.stageId ? (
-            <Link href={memoryMuseumUrl(`/stages/${memory.stageId}`, scope!.museumId)}>
-              {memory.stageTitle} <span>→</span>
-            </Link>
-          ) : (
-            <strong>{copy.common.uncategorized}</strong>
-          )}
-        </div>
-      </footer>
-      <section className="section-shell exhibition-management">
-        <MemoryManagement
-          key={memory.id}
-          memory={memory}
-          museumId={scope!.museumId}
-          canManagePublication={scope?.role === "owner"}
-          currentUserId={scope!.userId}
-          trashedNotes={listScopedTrashedLaterNotes(getDatabase(), scope!, memory.id)}
-          candidates={candidates}
-          stages={stages}
-          exhibits={exhibits}
-          libraryPhotos={libraryPhotos}
-          libraryNextCursor={libraryPage.nextCursor}
-        />
-      </section>
+        {memory.relatedMemories.length > 0 ? (
+          <section className="exhibition-section">
+            <div className="section-shell">
+              <div className="exhibition-section-heading">
+                <span>04</span>
+                <h2>{copy.exhibition.related}</h2>
+              </div>
+              <div className="memory-grid related-memory-grid">
+                {memory.relatedMemories.map((related) => (
+                  <MemoryCard key={related.id} memory={related} museumId={scope?.museumId} />
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
+        {index >= 0 && (
+          <nav className="exhibition-pager section-shell" aria-label="连续翻阅记忆">
+            <a className="pager-return" href={collectionUrl(scope.museumId, page, year, memory.id)}>
+              返回{year ? `${year} 年馆藏` : "全部馆藏"} · {index + 1} / {sequence.length}
+            </a>
+            {previous && (
+              <Link
+                rel="prev"
+                href={exhibitionUrl(scope.museumId, previous.id, year)}
+                prefetch={false}
+              >
+                <small>← 上一段</small>
+                {previous.title}
+              </Link>
+            )}
+            {next && (
+              <Link rel="next" href={exhibitionUrl(scope.museumId, next.id, year)} prefetch={false}>
+                <small>下一段 →</small>
+                {next.title}
+              </Link>
+            )}
+          </nav>
+        )}
+        <footer className="exhibition-stage-hall">
+          <div className="section-shell">
+            <p>{copy.exhibition.stage}</p>
+            {memory.stageId ? (
+              <Link href={memoryMuseumUrl(`/stages/${memory.stageId}`, scope!.museumId)}>
+                {memory.stageTitle} <span>→</span>
+              </Link>
+            ) : (
+              <strong>{copy.common.uncategorized}</strong>
+            )}
+          </div>
+        </footer>
+        <section className="section-shell exhibition-management">
+          <MemoryManagement
+            memory={memory}
+            museumId={scope!.museumId}
+            canManagePublication={scope?.role === "owner"}
+            currentUserId={scope!.userId}
+            trashedNotes={listScopedTrashedLaterNotes(getDatabase(), scope!, memory.id)}
+            candidates={candidates}
+            stages={stages}
+            exhibits={exhibits}
+            libraryPhotos={libraryPhotos}
+            libraryNextCursor={libraryPage.nextCursor}
+          />
+        </section>
+      </MemoryVersionProvider>
     </article>
   );
 }

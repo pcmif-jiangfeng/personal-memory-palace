@@ -130,8 +130,8 @@ export function setMemoryPublic(memoryId: string, isPublic: boolean): Promise<nu
   return saveMemoryAction(memoryId, { action: "publication", isPublic });
 }
 
-export function addMemoryNote(memoryId: string, content: string): Promise<number> {
-  return saveMemoryAction(memoryId, { action: "note", content });
+export function addMemoryNote(memoryId: string, content: string, museumId: string): Promise<number> {
+  return saveMemoryAction(memoryId, { action: "note", content }, undefined, museumId);
 }
 
 export function updateMemoryRelations(

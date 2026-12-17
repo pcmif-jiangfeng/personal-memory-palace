@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { useMemoryVersion } from "./memory-version";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memoryMuseumUrl } from "@/client/memory-museum-url";
 import { ClientApiError } from "@/client/http-client";
 import {
-  addMemoryNote,
   setMemoryPublic,
   trashMemory,
   updateMemoryDetails,
@@ -48,16 +48,7 @@ export function MemoryManagement({
   const [story, setStory] = useState(memory.story);
   const [eventDate, setEventDate] = useState(memory.eventDate ?? null);
   const [stageId, setStageId] = useState(memory.stageId ?? "");
-  // The draft keeps its loaded version even if another control refreshes the page data.
-  const [draftVersion, setDraftVersion] = useState(memory.version);
-  const versionRef = useRef(memory.version);
-  function acknowledge(version: number) {
-    // Never skip unseen changes from a different tab, even after a successful append.
-    if (version !== versionRef.current + 1) return;
-    versionRef.current = version;
-    setDraftVersion(version);
-  }
-  const [note, setNote] = useState("");
+  const { draftVersion, versionRef, acknowledge } = useMemoryVersion();
   const [related, setRelated] = useState<string[]>(
     memory.relatedMemories?.map((item) => item.id) ?? [],
   );
@@ -65,7 +56,7 @@ export function MemoryManagement({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  async function send(request: () => Promise<void>, successMessage = ""): Promise<boolean> {
+  async function send(request: () => Promise<void>, successMessage = "") {
     setBusy(true);
     setMessage("");
     setError("");
@@ -73,14 +64,12 @@ export function MemoryManagement({
       await request();
       setMessage(successMessage);
       router.refresh();
-      return true;
     } catch (error) {
       setError(
         error instanceof ClientApiError && error.code === "MEMORY_VERSION_CONFLICT"
           ? copy.management.conflict
           : copy.management.failed,
       );
-      return false;
     } finally {
       setBusy(false);
     }
@@ -229,28 +218,6 @@ export function MemoryManagement({
             />
           ))}
         </section>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void (async () => {
-              if (await send(async () => acknowledge(await addMemoryNote(memory.id, note))))
-                setNote("");
-            })();
-          }}
-        >
-          <label className="form-field">
-            <span>{copy.management.laterNote}</span>
-            <textarea
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              rows={4}
-              placeholder={copy.management.laterNotePlaceholder}
-            />
-          </label>
-          <button className="button-secondary" disabled={busy || !note.trim()}>
-            {copy.management.saveNote}
-          </button>
-        </form>
         <details className="relation-editor">
           <summary>{copy.management.editRelations}</summary>
           <div className="relation-list">

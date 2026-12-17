@@ -64,6 +64,13 @@ export async function verifyCollaborativeNotes({
     await page.getByRole("button", { name: "复制这段记忆的链接" }).click();
     await page.locator(".share-manager .share-url").waitFor();
   }
+  async function appendNote(page, content) {
+    const composer = page.locator(".later-note-composer");
+    await composer.locator("textarea").fill(content);
+    await composer.getByRole("button", { name: "保存注记", exact: true }).click();
+    await composer.getByRole("status").waitFor();
+    await page.locator(".later-notes-list").getByText(content, { exact: true }).waitFor();
+  }
   try {
     const target = `${origin}/memories/${memoryId}?museumId=${museumId}`;
     await Promise.all(pages.map((page) => page.goto(target, { waitUntil: "load" })));
@@ -85,6 +92,16 @@ export async function verifyCollaborativeNotes({
           });
       }
     }
+    const draft = pages[1].locator(".memory-details-form textarea");
+    await draft.fill("正文草稿未提交");
+    await appendNote(pages[1], "今日重温的感想");
+    assert.equal(await draft.inputValue(), "正文草稿未提交");
+    assert.equal((await (await member.request.get(memoryUrl)).json()).memory.story, memory.story);
+    await draft.fill(memory.story);
+    await saveDetails(pages[1], 200);
+    await appendNote(pages[2], "另一位读者的感想");
+    await saveDetails(pages[2], 409);
+    await pages[1].reload({ waitUntil: "load" });
     await row(pages[1]).locator("textarea").fill("作者成功保存的新注记");
     await row(pages[2]).locator("textarea").fill("第二个标签页的未保存草稿");
     await click(pages[1], "保存注记修改");

@@ -52,6 +52,7 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     assert.equal(await page.locator(".memory-card").count(), 24);
     await page.goto(origin + url + "/memories/a-memory", { waitUntil: "networkidle" });
     assert.equal(await page.locator(".exhibition-pager").count(), 0);
+    assert.equal(await page.locator(".later-note-composer").count(), 0);
     const hero = page.locator(".exhibition-hero img");
     assert.equal(
       new URL(await hero.evaluate((img) => img.currentSrc)).searchParams.get("variant"),
@@ -223,6 +224,33 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     assert.equal(await page.locator(".memory-saved-notice").isVisible(), false);
     assert.equal(await page.locator(".memory-event-date time").innerText(), eventDate);
     const createdUrl = page.url();
+    const composer = page.locator(".later-note-composer");
+    const noteInput = composer.locator("textarea");
+    const saveNote = composer.getByRole("button", { name: "保存注记" });
+    await page.getByRole("link", { name: /写下今天的感受/ }).tap();
+    await page.waitForURL(createdUrl + "#new-note");
+    assert.ok(await noteInput.evaluate((field) => field === document.activeElement));
+    assert.ok(await saveNote.isDisabled());
+    await noteInput.fill("  ");
+    assert.ok(await saveNote.isDisabled());
+    await noteInput.fill("还记得那把蓝伞。");
+    await page.route("**/api/memories/*", (route) => route.fulfill({ status: 503, json: {} }), {
+      times: 1,
+    });
+    await saveNote.tap();
+    await composer.getByRole("alert").waitFor();
+    assert.equal(await noteInput.inputValue(), "还记得那把蓝伞。");
+    assert.equal(await page.locator(".later-notes-list .later-note").count(), 0);
+    await saveNote.tap();
+    await composer.getByRole("status").waitFor();
+    await page.locator(".later-notes-list").getByText("还记得那把蓝伞。").waitFor();
+    assert.equal(await noteInput.inputValue(), "");
+    assert.equal(await page.locator(".later-notes-list .later-note").count(), 1);
+    assert.equal(await page.locator(".story-hall > p").innerText(), "雨停了。");
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+      false,
+    );
     await page.goto(home, { waitUntil: "networkidle" });
     await entrance.locator('a[href="#anniversaries"]').tap();
     await page.waitForURL(/#anniversaries$/);
