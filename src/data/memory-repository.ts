@@ -568,6 +568,7 @@ export function galleryOverview(database: ReturnType<typeof getDatabase>, museum
     LEFT JOIN stages ON stages.id=memories.stage_id AND stages.museum_id=memories.museum_id
     LEFT JOIN memory_images i ON i.memory_id=memories.id AND i.museum_id=memories.museum_id AND i.is_cover=1
     LEFT JOIN uploaded_photos p ON p.optimized_storage_key=i.storage_key AND p.museum_id=memories.museum_id AND p.trashed_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM photo_deletion_jobs WHERE photo_id=p.id)
     WHERE memories.museum_id=? AND memories.trashed_at IS NULL
       ${publicOnly ? `AND ${publicMemoryPredicate}` : ""}
     ORDER BY memories.created_at DESC,memories.id DESC`,
@@ -581,7 +582,9 @@ export function galleryOverview(database: ReturnType<typeof getDatabase>, museum
   }));
   const byId = new Map(stages.map((stage) => [stage.id, stage]));
   let featured: { id: string; title: string; coverKey: string } | null = null;
+  let memoryCount = 0;
   for (const row of rows) {
+    memoryCount++;
     if (publicOnly) recallMemoryIds.push(readString(row, "id"));
     const coverKey = readNullableString(row, "cover");
     if (!featured && coverKey)
@@ -591,7 +594,7 @@ export function galleryOverview(database: ReturnType<typeof getDatabase>, museum
     stage.memoryCount++;
     if (coverKey && stage.previewImageKeys.length < 3) stage.previewImageKeys.push(coverKey);
   }
-  return { stages, featured, recallMemoryIds };
+  return { stages, featured, memoryCount, recallMemoryIds };
 }
 
 export function listMemorySummariesInMuseumInDatabase(

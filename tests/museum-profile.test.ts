@@ -4,7 +4,7 @@ import { initializeDatabase } from "../src/data/database.ts";
 import { createUserInDatabase } from "../src/data/user-repository.ts";
 import { createMuseumInDatabase, findMuseumByIdInDatabase } from "../src/data/museum-repository.ts";
 import { updateOwnMuseumProfileInDatabase } from "../src/data/museum-profile.ts";
-import { museumCoverChoicesInDatabase } from "../src/data/museum-profile.ts";
+import { memberGalleryProfile, museumCoverChoicesInDatabase } from "../src/data/museum-profile.ts";
 import { parseUpdateMuseumProfile } from "../src/http/museum-profile.ts";
 
 test("profile validates required name, bounded description and nullable cover", async () => {
@@ -67,6 +67,11 @@ test("profile changes only own museum and rejects foreign, missing and deleting 
     assert.equal(result.description, "新故事");
     assert.equal(result.slug, one.slug);
     assert.equal(result.version, one.version + 1);
+    assert.deepEqual({ ...memberGalleryProfile(db, one.id) }, {
+      name: "新馆",
+      description: "新故事",
+      coverKey: "own.webp",
+    });
     assert.deepEqual(
       updateOwnMuseumProfileInDatabase(db, users[0].id, { ...input, version: result.version }),
       result,
@@ -97,6 +102,10 @@ test("profile changes only own museum and rejects foreign, missing and deleting 
       }).coverPhotoId,
       null,
     );
+    for (const id of ["foreign", "deleting"]) {
+      db.prepare("UPDATE museums SET cover_photo_id=? WHERE id=?").run(id, one.id);
+      assert.equal(memberGalleryProfile(db, one.id)?.coverKey, null);
+    }
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally {
     db.close();

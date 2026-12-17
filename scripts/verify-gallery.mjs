@@ -116,6 +116,35 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     const prompt = page.locator(".story-photo");
     await page.goto(home, { waitUntil: "networkidle" });
     assert.equal(await prompt.count(), 0);
+    const entrance = page.locator(".gallery-entrance");
+    const print = entrance.locator("figure");
+    assert.equal(await entrance.locator("h1").innerText(), "MUSEUM-owner");
+    assert.equal(await entrance.locator('a[href="#anniversaries"]').count(), 0);
+    assert.equal(
+      await print.locator("a").getAttribute("href"),
+      "/memories/a-memory?museumId=" + museumId,
+    );
+    assert.ok((await print.locator("img").getAttribute("src")).includes(key));
+    for (const width of [1366, 375]) {
+      await page.setViewportSize({ width, height: 812 });
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+        false,
+      );
+      await entrance.locator('a[href="#collection"]').click();
+      await page.waitForFunction(
+        () => {
+          const top = document.querySelector("#collection").getBoundingClientRect().top;
+          return (
+            top >= document.querySelector(".site-header").getBoundingClientRect().bottom &&
+            top < innerHeight
+          );
+        },
+        undefined,
+        { timeout: 4000 },
+      );
+      await page.goto(home, { waitUntil: "networkidle" });
+    }
     for (const id of ["untold-1", "untold-2"]) {
       const storageKey = museumPhotoStorageKey(museumId);
       writeFileSync(
@@ -128,7 +157,23 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
         "INSERT INTO uploaded_photos(id,museum_id,original_name,mime_type,optimized_storage_key,width,height,created_at) VALUES (?,?,'untold','image/webp',?,64,64,'now')",
       ).run(id, museumId, storageKey);
     }
+    const cover = db.prepare("UPDATE museums SET cover_photo_id=? WHERE id=?");
+    cover.run("untold-1", museumId);
+    const coverKey = db
+      .prepare("SELECT optimized_storage_key AS key FROM uploaded_photos WHERE id='untold-1'")
+      .get().key;
+    await page.reload({ waitUntil: "networkidle" });
+    assert.ok((await print.locator("img").getAttribute("src")).includes(coverKey));
+    assert.equal(await print.locator("a").count(), 0);
+    assert.match(await print.innerText(), /120 段记忆/);
+    db.prepare("UPDATE uploaded_photos SET trashed_at='now' WHERE id='untold-1'").run();
+    await page.reload({ waitUntil: "networkidle" });
+    assert.ok((await print.locator("img").getAttribute("src")).includes(key));
+    db.prepare("UPDATE uploaded_photos SET trashed_at=NULL WHERE id='untold-1'").run();
     await page.goto(origin + url, { waitUntil: "networkidle" });
+    assert.equal(await entrance.count(), 0);
+    assert.ok(!(await page.content()).includes(coverKey));
+    cover.run(null, museumId);
     assert.equal(await prompt.count(), 0);
     await page.goto(home, { waitUntil: "networkidle" });
     await prompt.scrollIntoViewIfNeeded();
@@ -176,6 +221,8 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     assert.equal(await page.locator(".memory-event-date time").innerText(), eventDate);
     const createdUrl = page.url();
     await page.goto(home, { waitUntil: "networkidle" });
+    await entrance.locator('a[href="#anniversaries"]').tap();
+    await page.waitForURL(/#anniversaries$/);
     assert.equal(await page.locator(".anniversaries time").getAttribute("datetime"), eventDate);
     assert.equal(await page.locator(".anniversaries h3").innerText(), "雨天");
     assert.equal(

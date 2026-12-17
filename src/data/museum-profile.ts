@@ -11,6 +11,19 @@ interface MuseumProfileInput {
   version: number;
 }
 
+export function memberGalleryProfile(database: DatabaseSync, museumId: string) {
+  return database
+    .prepare(
+      `SELECT m.name, m.description, p.optimized_storage_key AS coverKey
+       FROM museums m
+       LEFT JOIN uploaded_photos p ON p.id = m.cover_photo_id AND p.museum_id = m.id
+         AND p.trashed_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM photo_deletion_jobs WHERE photo_id = p.id)
+       WHERE m.id = ? AND m.status = 'active'`,
+    )
+    .get(museumId) as { name: string; description: string; coverKey: string | null } | undefined;
+}
+
 export function museumCoverChoicesInDatabase(
   database: DatabaseSync,
   museumId: string,

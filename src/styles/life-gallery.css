@@ -1,4 +1,141 @@
 /* Life Gallery */
+.gallery-entrance {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 5rem);
+  padding-block: clamp(3rem, 7vw, 6rem);
+}
+.entrance-copy:only-child {
+  grid-column: 1 / -1;
+  max-width: 44rem;
+}
+.entrance-copy .demo-badge {
+  position: static;
+  display: inline-block;
+  margin-bottom: 1rem;
+}
+.entrance-copy .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+.entrance-copy .eyebrow::before {
+  content: "";
+  width: 2.5rem;
+  height: 1px;
+  background: var(--brass);
+}
+.entrance-copy .page-intro {
+  overflow-wrap: anywhere;
+}
+.entrance-copy .page-intro h1 {
+  font-size: clamp(2.5rem, 4.8vw, 4.6rem);
+  line-height: 1.22;
+  margin-block: 1.4rem 1rem;
+  text-wrap: balance;
+}
+.entrance-copy .button-primary {
+  gap: 1.25rem;
+  margin-top: 0.9rem;
+}
+.entrance-copy .button-primary:hover {
+  background: var(--accent);
+}
+.gallery-guide {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: clamp(1rem, 2vw, 2rem);
+  border-top: 1px solid var(--line);
+  margin-top: 2rem;
+  padding-top: 0.45rem;
+}
+.gallery-guide a {
+  padding-block: 0.85rem;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+.gallery-guide a:hover,
+.private-drafts a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.gallery-entrance ~ section[id] {
+  scroll-margin-top: 7rem;
+}
+.entrance-print {
+  position: relative;
+  margin: 0;
+  padding: clamp(0.65rem, 1.35vw, 1.15rem);
+  background: #fffdf7;
+  box-shadow:
+    0 1.3rem 3rem rgba(54, 44, 33, 0.14),
+    0 1px 3px rgba(54, 44, 33, 0.12);
+}
+.entrance-print img {
+  width: 100%;
+  aspect-ratio: 5 / 4;
+  max-height: 56vh;
+  object-fit: contain;
+  background: var(--paper-deep);
+}
+.entrance-print figcaption {
+  margin: 1rem 0.2rem 0.1rem;
+  color: var(--accent);
+  font-size: 0.82rem;
+  letter-spacing: 0.07em;
+}
+.entrance-print a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.85rem;
+}
+.entrance-print small {
+  font-size: inherit;
+}
+.entrance-print a span:first-of-type {
+  font:
+    1.15rem/1.4 Georgia,
+    "Songti SC",
+    serif;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.entrance-print a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.entrance-copy :is(a, summary):focus-visible,
+.entrance-print a:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+@media (max-width: 1100px) {
+  .gallery-entrance ~ section[id] {
+    scroll-margin-top: 14rem;
+  }
+}
+@media (max-width: 760px) {
+  .gallery-entrance {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    padding-block: 2rem 3rem;
+  }
+  .entrance-copy .page-intro h1 {
+    margin-block: 1rem 0.7rem;
+    font-size: clamp(2rem, 9vw, 3.3rem);
+  }
+  .gallery-guide {
+    margin-top: 1.4rem;
+    justify-content: space-between;
+    column-gap: 0.5rem;
+  }
+  .entrance-print img {
+    aspect-ratio: 3 / 2;
+  }
+}
 .museum-hero {
   min-height: min(800px, calc(100vh - 72px));
   display: grid;
@@ -38,6 +175,17 @@
   color: var(--accent);
   cursor: pointer;
   padding-block: 0.7rem;
+}
+.private-drafts:not([open]) summary span {
+  display: block;
+  margin-top: 0.4rem;
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.private-drafts[open] summary span {
+  display: none;
 }
 .private-drafts a {
   display: flex;

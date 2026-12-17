@@ -180,7 +180,7 @@ export const copy = {
     skipPhoto: "暂时跳过",
     startMemory: "挑一张照片，记下一刻",
     eyebrow: "PERSONAL MEMORY PALACE",
-    title: "欢迎回到你的人生博物馆",
+    firstMemory: "选一张舍不得删的照片，写下你还记得的一个细节。",
     intro: "在照片与文字之间，重新遇见曾经走过的日子。",
     stages: "人生章节",
     memories: "馆藏记忆",
