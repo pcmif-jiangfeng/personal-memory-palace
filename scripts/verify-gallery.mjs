@@ -51,6 +51,7 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     await page.goto(origin + url + "/stages/a-stage?page=5");
     assert.equal(await page.locator(".memory-card").count(), 24);
     await page.goto(origin + url + "/memories/a-memory", { waitUntil: "networkidle" });
+    assert.equal(await page.locator(".exhibition-pager").count(), 0);
     const hero = page.locator(".exhibition-hero img");
     assert.equal(
       new URL(await hero.evaluate((img) => img.currentSrc)).searchParams.get("variant"),
@@ -144,7 +145,8 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
         undefined,
         { timeout: 4000 },
       );
-      await page.goto(home, { waitUntil: "networkidle" });
+      await page.goto(home, { waitUntil: "load" });
+      await entrance.locator("h1").waitFor();
     }
     for (const id of ["untold-1", "untold-2"]) {
       const storageKey = museumPhotoStorageKey(museumId);
@@ -248,11 +250,46 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     await page.waitForURL(/year=1996&page=2#collection$/);
     assert.equal(await cards.count(), 1);
     assert.equal(await years.locator("[aria-current]").innerText(), "1996");
+    const lastId = await cards.getAttribute("id");
+    const lastTitle = await cards.locator("h3").innerText();
+    const pager = page.getByRole("navigation", { name: "连续翻阅记忆" });
+    await cards.tap();
+    await pager.waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("year"), "1996");
+    assert.equal(await pager.locator('[rel="next"]').count(), 0);
+    assert.match(await pager.innerText(), /25 \/ 25/);
+    await pager.locator('[rel="prev"]').tap();
+    await pager.getByText(/24 \/ 25/).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("museumId"), museumId);
+    assert.ok((await pager.locator('[rel="next"]').innerText()).includes(lastTitle));
+    await pager.locator('[rel="next"]').tap();
+    await pager.getByText(/25 \/ 25/).waitFor();
+    await pager.locator(".pager-return").tap();
+    await page.waitForURL(home + "&year=1996&page=2#" + lastId);
+    assert.equal(await cards.locator("h3").innerText(), lastTitle);
+    await page.waitForFunction(
+      () => {
+        const target = document.querySelector(".memory-card:target");
+        if (!target) return false;
+        const top = target.getBoundingClientRect().top;
+        return (
+          top >= document.querySelector(".site-header").getBoundingClientRect().bottom &&
+          top < innerHeight
+        );
+      },
+      undefined,
+      { timeout: 4000 },
+    );
     await years.getByText("2000").tap();
     await page.waitForURL(/year=2000#collection$/);
     assert.equal(new URL(page.url()).searchParams.get("museumId"), museumId);
     assert.equal(await cards.locator("h3").innerText(), "雨天");
     assert.equal(await cards.locator("time").getAttribute("datetime"), eventDate);
+    await cards.tap();
+    await pager.getByText(/1 \/ 1/).waitFor();
+    assert.equal(await pager.locator("[rel]").count(), 0);
+    await pager.locator(".pager-return").tap();
+    await years.waitFor();
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
       false,

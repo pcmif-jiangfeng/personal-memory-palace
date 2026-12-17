@@ -8,6 +8,7 @@ import { getDatabase, getDataset } from "@/data/database";
 import { listDrafts } from "@/data/memory-drafts";
 import { memberGalleryProfile } from "@/data/museum-profile";
 import { museumToday } from "@/domain/memory-date";
+import { collectionUrl } from "@/domain/gallery-links";
 import {
   galleryOverview,
   listAnniversaries,
@@ -65,12 +66,6 @@ export default async function LifeGalleryPage({
     eventYear: year,
     offset: (page - 1) * galleryPageSize,
   });
-  const collectionUrl = (number: number, eventYear?: string) => {
-    const query = new URLSearchParams({ museumId: scope.museumId });
-    if (eventYear) query.set("year", eventYear);
-    if (number > 1) query.set("page", String(number));
-    return `/?${query}#collection`;
-  };
 
   return (
     <>
@@ -231,13 +226,13 @@ export default async function LifeGalleryPage({
           {years.length > 0 && (
             <nav className="collection-years" aria-label="按发生年份浏览">
               <span>发生年份</span>
-              <a href={collectionUrl(1)} aria-current={!year ? "page" : undefined}>
+              <a href={collectionUrl(scope.museumId, 1)} aria-current={!year ? "page" : undefined}>
                 全部
               </a>
               {years.map((value) => (
                 <a
                   key={value}
-                  href={collectionUrl(1, value)}
+                  href={collectionUrl(scope.museumId, 1, value)}
                   aria-current={value === year ? "page" : undefined}
                 >
                   {value}
@@ -248,7 +243,7 @@ export default async function LifeGalleryPage({
           {memories.length === 0 && (
             <p className="quiet-empty">
               这一页已没有记忆。
-              <a className="text-link" href={collectionUrl(1)}>
+              <a className="text-link" href={collectionUrl(scope.museumId, 1)}>
                 回到全部馆藏
               </a>
             </p>
@@ -260,18 +255,19 @@ export default async function LifeGalleryPage({
                 memory={memory}
                 museumId={scope.museumId}
                 eventDate={memory.eventDate}
+                inCollection
               />
             ))}
           </div>
           {(page > 1 || memories.length > galleryPageSize) && (
             <nav aria-label="记忆翻页" className="section-heading">
               {page > 1 && (
-                <a className="text-link" href={collectionUrl(page - 1, year)}>
+                <a className="text-link" href={collectionUrl(scope.museumId, page - 1, year)}>
                   上一页
                 </a>
               )}
               {memories.length > galleryPageSize && (
-                <a className="text-link" href={collectionUrl(page + 1, year)}>
+                <a className="text-link" href={collectionUrl(scope.museumId, page + 1, year)}>
                   下一页
                 </a>
               )}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { MemorySummary } from "@/domain/models";
 import { copy } from "@/i18n/zh-CN";
+import { exhibitionUrl } from "@/domain/gallery-links";
 import { imageStorage } from "@/storage/local-image-storage";
 import { imageVariantUrl } from "@/components/image-variant-url";
 import { museumVisitPath, museumVisitImageUrl } from "@/domain/museum-visit";
@@ -9,11 +10,13 @@ export function MemoryCard({
   memory,
   museumId,
   eventDate,
+  inCollection,
   museumShareToken,
 }: {
   memory: MemorySummary;
   museumId?: string;
   eventDate?: string;
+  inCollection?: boolean;
   museumShareToken?: string;
 }) {
   const imagePath = memory.coverKey ? imageStorage.resolve(memory.coverKey).publicPath : null;
@@ -21,10 +24,13 @@ export function MemoryCard({
   return (
     <Link
       className="memory-card"
+      id={inCollection ? `memory-${memory.id}` : undefined}
       href={
         museumShareToken
           ? museumVisitPath(museumShareToken, "memories", memory.id)
-          : `/memories/${memory.id}${museumId ? `?museumId=${encodeURIComponent(museumId)}` : ""}`
+          : museumId
+            ? exhibitionUrl(museumId, memory.id, eventDate?.slice(0, 4))
+            : `/memories/${encodeURIComponent(memory.id)}`
       }
     >
       <div className="memory-card-image">

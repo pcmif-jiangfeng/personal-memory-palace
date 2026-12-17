@@ -1,7 +1,12 @@
 import { unstable_rethrow, notFound } from "next/navigation";
 import Link from "next/link";
 import { MemoryCard } from "@/components/memory-card";
-import { findMemoryDetails, listActiveStages } from "@/data/memory-repository";
+import {
+  findMemoryDetails,
+  galleryPageSize,
+  listActiveStages,
+  listMemoryChoices,
+} from "@/data/memory-repository";
 import { listUploadedPhotosByIds, queryWorkspacePhotoCatalog } from "@/data/photo-repository";
 import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
@@ -11,7 +16,7 @@ import { listScopedTrashedLaterNotes } from "@/data/scoped-later-note";
 import { memoryPageScope } from "@/memory-page-scope";
 import { requireMemoryAccessInDatabase } from "@/data/memory-access";
 import { getDatabase } from "@/data/database";
-import { listMemoryChoices } from "@/data/memory-repository";
+import { collectionUrl, exhibitionUrl } from "@/domain/gallery-links";
 import { memoryMuseumUrl } from "@/client/memory-museum-url";
 import { PhotoViewer } from "@/components/photo-viewer";
 import { MemoryExhibition } from "@/components/memory-exhibition";
@@ -25,12 +30,13 @@ export default async function MemoryExhibitionPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ museumId?: string }>;
+  searchParams: Promise<{ museumId?: string; year?: string }>;
 }) {
   const { id } = await params;
+  const query = await searchParams;
   let scope;
   try {
-    scope = await memoryPageScope((await searchParams).museumId);
+    scope = await memoryPageScope(query.museumId);
     if (scope)
       requireMemoryAccessInDatabase(getDatabase(), scope.userId, scope.museumId, id, "read");
   } catch (error) {
@@ -41,6 +47,13 @@ export default async function MemoryExhibitionPage({
   const memory = findMemoryDetails(id, !owner, scope?.museumId);
   if (!memory) notFound();
   if (!owner) return <MemoryExhibition memory={memory} visitor />;
+  const year = query.year === memory.eventDate?.slice(0, 4) ? query.year : undefined;
+  const candidates = listMemoryChoices(getDatabase(), scope.museumId);
+  const sequence = year ? listMemoryChoices(getDatabase(), scope.museumId, year) : candidates;
+  const index = sequence.findIndex((item) => item.id === memory.id);
+  const previous = sequence[index - 1];
+  const next = sequence[index + 1];
+  const page = Math.floor(index / galleryPageSize) + 1;
   const imagePath = memory.coverKey ? imageStorage.resolve(memory.coverKey).publicPath : null;
   const viewerImages = memory.images.map((image) => ({
     id: image.id,
@@ -176,6 +189,29 @@ export default async function MemoryExhibitionPage({
           </div>
         </section>
       ) : null}
+      {index >= 0 && (
+        <nav className="exhibition-pager section-shell" aria-label="连续翻阅记忆">
+          <a className="pager-return" href={collectionUrl(scope.museumId, page, year, memory.id)}>
+            返回{year ? `${year} 年馆藏` : "全部馆藏"} · {index + 1} / {sequence.length}
+          </a>
+          {previous && (
+            <Link
+              rel="prev"
+              href={exhibitionUrl(scope.museumId, previous.id, year)}
+              prefetch={false}
+            >
+              <small>← 上一段</small>
+              {previous.title}
+            </Link>
+          )}
+          {next && (
+            <Link rel="next" href={exhibitionUrl(scope.museumId, next.id, year)} prefetch={false}>
+              <small>下一段 →</small>
+              {next.title}
+            </Link>
+          )}
+        </nav>
+      )}
       <footer className="exhibition-stage-hall">
         <div className="section-shell">
           <p>{copy.exhibition.stage}</p>
@@ -196,7 +232,7 @@ export default async function MemoryExhibitionPage({
           canManagePublication={scope?.role === "owner"}
           currentUserId={scope!.userId}
           trashedNotes={listScopedTrashedLaterNotes(getDatabase(), scope!, memory.id)}
-          candidates={listMemoryChoices(getDatabase(), scope!.museumId)}
+          candidates={candidates}
           stages={stages}
           exhibits={exhibits}
           libraryPhotos={libraryPhotos}

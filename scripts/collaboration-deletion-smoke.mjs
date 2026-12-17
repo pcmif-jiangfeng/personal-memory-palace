@@ -52,6 +52,16 @@ export async function verifySharedDeletion({
       .waitFor();
     assert.equal(await gallery.locator("#collection .memory-card").count(), 1);
     await gallery.locator("#collection .memory-card").click();
+    const pager = gallery.getByRole("navigation", { name: "连续翻阅记忆" });
+    await pager.waitFor();
+    assert.equal(
+      await pager.locator(".pager-return").getAttribute("href"),
+      `/?museumId=${museumId}&page=2#memory-${memoryId}`,
+    );
+    assert.equal(await pager.locator('[rel="next"]').count(), 0);
+    assert.ok(
+      (await pager.locator('[rel="prev"]').getAttribute("href")).endsWith("?museumId=" + museumId),
+    );
     await gallery
       .getByRole("link", { name: /Gallery chapter/ })
       .first()

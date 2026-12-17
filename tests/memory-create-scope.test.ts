@@ -8,6 +8,7 @@ import {
   galleryOverview,
   galleryPageSize,
   listAnniversaries,
+  listMemoryChoices,
   listMemorySummariesInMuseumInDatabase,
 } from "../src/data/memory-repository.ts";
 import { updateMemoryDetailsInDatabase } from "../src/data/management-repository.ts";
@@ -112,6 +113,14 @@ test("gallery years use member event dates, with stable paging and no foreign or
     assert.equal(second.length, 2);
     assert.equal(second[1].id, "last");
     assert.equal(new Set([...first, ...second].map((row) => row.id)).size, galleryPageSize + 2);
+    assert.deepEqual(
+      listMemoryChoices(db, id, "2020").map((item) => item.id),
+      [...first.slice(0, galleryPageSize), ...second].map((item) => item.id),
+    );
+    assert.deepEqual(
+      listMemoryChoices(db, id).map((item) => item.id),
+      listMemorySummariesInMuseumInDatabase(db, id).map((item) => item.id),
+    );
     assert.deepEqual(page(0, "2025"), []);
     assert.deepEqual(page(0, "1999"), []);
     db.exec("UPDATE memories SET is_public=1 WHERE id IN ('first','undated')");

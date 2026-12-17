@@ -539,12 +539,18 @@ export function listLaterNotesInDatabase(database: ReturnType<typeof getDatabase
     }));
 }
 
-export function listMemoryChoices(database: ReturnType<typeof getDatabase>, museumId: string) {
+function galleryOrder(year?: string) {
+  return `${year ? "memories.event_date ASC," : ""} memories.created_at DESC, memories.id DESC`;
+}
+
+export function listMemoryChoices(database: ReturnType<typeof getDatabase>, museumId: string, year?: string) {
   return database
     .prepare(
-      "SELECT id,title FROM memories WHERE museum_id=? AND trashed_at IS NULL ORDER BY created_at DESC,id DESC",
+      `SELECT id,title FROM memories WHERE museum_id=? AND trashed_at IS NULL
+        ${year ? "AND event_date BETWEEN ? AND ?" : ""}
+        ORDER BY ${galleryOrder(year)}`,
     )
-    .all(museumId)
+    .all(museumId, ...(year ? [`${year}-01-01`, `${year}-12-31`] : []))
     .map((row) => ({ id: readString(row, "id"), title: readString(row, "title") }));
 }
 
@@ -621,7 +627,7 @@ export function listMemorySummariesInMuseumInDatabase(
       ${options.stageId ? "AND memories.stage_id=?" : ""}
       ${year ? "AND memories.event_date BETWEEN ? AND ?" : ""}
     GROUP BY memories.id
-    ORDER BY ${year ? "memories.event_date ASC," : ""} memories.created_at DESC, memories.id DESC
+    ORDER BY ${galleryOrder(year)}
     ${options.offset !== undefined ? "LIMIT ? OFFSET ?" : ""}`,
     )
     .all(...params)
