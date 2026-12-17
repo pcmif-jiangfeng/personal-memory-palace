@@ -8,10 +8,12 @@ import { museumVisitPath, museumVisitImageUrl } from "@/domain/museum-visit";
 export function MemoryCard({
   memory,
   museumId,
+  eventDate,
   museumShareToken,
 }: {
   memory: MemorySummary;
   museumId?: string;
+  eventDate?: string;
   museumShareToken?: string;
 }) {
   const imagePath = memory.coverKey ? imageStorage.resolve(memory.coverKey).publicPath : null;
@@ -37,7 +39,14 @@ export function MemoryCard({
         )}
       </div>
       <div className="memory-card-copy">
-        <p className="memory-card-stage">{memory.stageTitle ?? copy.common.uncategorized}</p>
+        <p className="memory-card-stage">
+          {eventDate && (
+            <time dateTime={eventDate}>
+              {Number(eventDate.slice(5, 7))} 月 {Number(eventDate.slice(8))} 日
+            </time>
+          )}
+          {memory.stageTitle ?? copy.common.uncategorized}
+        </p>
         <h3>{memory.title}</h3>
         <p className="memory-card-story">{memory.story}</p>
         <div className="memory-card-footer">

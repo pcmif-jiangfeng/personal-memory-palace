@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic";
 export default async function LifeGalleryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ museumId?: string; page?: string }>;
+  searchParams: Promise<{ museumId?: string; page?: string; year?: string }>;
 }) {
   const params = await searchParams;
   let scope;
@@ -48,7 +48,8 @@ export default async function LifeGalleryPage({
   const db = getDatabase();
   const profile = memberGalleryProfile(db, scope.museumId);
   if (!profile) notFound();
-  const { stages, featured, memoryCount } = galleryOverview(db, scope.museumId);
+  const { stages, featured, memoryCount, years } = galleryOverview(db, scope.museumId);
+  const year = params.year && years.includes(params.year) ? params.year : undefined;
   const coverKey = profile.coverKey ?? featured?.coverKey;
   const drafts = page === 1 ? listDrafts(db, scope) : [];
   const today = museumToday();
@@ -61,10 +62,15 @@ export default async function LifeGalleryPage({
         }))
       : [];
   const memories = listMemorySummariesInMuseumInDatabase(db, scope.museumId, false, "", {
+    eventYear: year,
     offset: (page - 1) * galleryPageSize,
   });
-  const pageUrl = (number: number) =>
-    `/?museumId=${encodeURIComponent(scope.museumId)}&page=${number}#collection`;
+  const collectionUrl = (number: number, eventYear?: string) => {
+    const query = new URLSearchParams({ museumId: scope.museumId });
+    if (eventYear) query.set("year", eventYear);
+    if (number > 1) query.set("page", String(number));
+    return `/?${query}#collection`;
+  };
 
   return (
     <>
@@ -218,24 +224,56 @@ export default async function LifeGalleryPage({
               <p>{copy.gallery.memoriesKicker}</p>
               <h2>{copy.gallery.memories}</h2>
             </div>
-            <p>{copy.gallery.memoriesIntro}</p>
+            <p>
+              {year ? `沿着 ${year} 年的日子，从年初慢慢走到年末。` : copy.gallery.memoriesIntro}
+            </p>
           </header>
+          {years.length > 0 && (
+            <nav className="collection-years" aria-label="按发生年份浏览">
+              <span>发生年份</span>
+              <a href={collectionUrl(1)} aria-current={!year ? "page" : undefined}>
+                全部
+              </a>
+              {years.map((value) => (
+                <a
+                  key={value}
+                  href={collectionUrl(1, value)}
+                  aria-current={value === year ? "page" : undefined}
+                >
+                  {value}
+                </a>
+              ))}
+            </nav>
+          )}
+          {memories.length === 0 && (
+            <p className="quiet-empty">
+              这一页已没有记忆。
+              <a className="text-link" href={collectionUrl(1)}>
+                回到全部馆藏
+              </a>
+            </p>
+          )}
           <div className="memory-grid">
             {memories.slice(0, galleryPageSize).map((memory) => (
-              <MemoryCard key={memory.id} memory={memory} museumId={scope.museumId} />
+              <MemoryCard
+                key={memory.id}
+                memory={memory}
+                museumId={scope.museumId}
+                eventDate={memory.eventDate}
+              />
             ))}
           </div>
           {(page > 1 || memories.length > galleryPageSize) && (
             <nav aria-label="记忆翻页" className="section-heading">
               {page > 1 && (
-                <Link className="text-link" href={pageUrl(page - 1)}>
+                <a className="text-link" href={collectionUrl(page - 1, year)}>
                   上一页
-                </Link>
+                </a>
               )}
               {memories.length > galleryPageSize && (
-                <Link className="text-link" href={pageUrl(page + 1)}>
+                <a className="text-link" href={collectionUrl(page + 1, year)}>
                   下一页
-                </Link>
+                </a>
               )}
             </nav>
           )}

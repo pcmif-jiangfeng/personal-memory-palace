@@ -119,6 +119,7 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     const entrance = page.locator(".gallery-entrance");
     const print = entrance.locator("figure");
     assert.equal(await entrance.locator("h1").innerText(), "MUSEUM-owner");
+    assert.equal(await page.locator(".collection-years").count(), 0);
     assert.equal(await entrance.locator('a[href="#anniversaries"]').count(), 0);
     assert.equal(
       await print.locator("a").getAttribute("href"),
@@ -233,6 +234,55 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     assert.ok(!(await write.getAttribute("href")).includes(selected));
     await page.locator(".anniversaries a").tap();
     await page.waitForURL(createdUrl);
+    db.prepare(
+      "UPDATE memories SET event_date='1996-02-29' WHERE museum_id=? AND id LIKE 'bench-%' AND CAST(substr(id,7) AS INTEGER)<25",
+    ).run(museumId);
+    await page.goto(home + "#collection", { waitUntil: "networkidle" });
+    const years = page.getByRole("navigation", { name: "按发生年份浏览" });
+    const cards = page.locator("#collection .memory-card");
+    await years.getByText("1996").tap();
+    await page.waitForURL(/year=1996#collection$/);
+    assert.equal(await cards.count(), 24);
+    assert.equal(await cards.first().locator("time").getAttribute("datetime"), "1996-02-29");
+    await page.getByRole("link", { name: "下一页", exact: true }).tap();
+    await page.waitForURL(/year=1996&page=2#collection$/);
+    assert.equal(await cards.count(), 1);
+    assert.equal(await years.locator("[aria-current]").innerText(), "1996");
+    await years.getByText("2000").tap();
+    await page.waitForURL(/year=2000#collection$/);
+    assert.equal(new URL(page.url()).searchParams.get("museumId"), museumId);
+    assert.equal(await cards.locator("h3").innerText(), "雨天");
+    assert.equal(await cards.locator("time").getAttribute("datetime"), eventDate);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+      false,
+    );
+    await years.getByText("全部").tap();
+    await page.waitForURL(home + "#collection");
+    assert.equal(await cards.count(), 24);
+    assert.equal(await cards.locator("time").count(), 0);
+    await years.getByText("1996").tap();
+    await page.waitForURL(/year=1996#collection$/);
+    await page.getByRole("link", { name: "下一页", exact: true }).tap();
+    await page.waitForURL(/year=1996&page=2#collection$/);
+    await page.getByRole("link", { name: "上一页", exact: true }).tap();
+    await page.waitForURL(/year=1996#collection$/);
+    assert.equal(await cards.count(), 24);
+    await page.waitForFunction(
+      () => {
+        const top = document.querySelector("#collection").getBoundingClientRect().top;
+        return (
+          top >= document.querySelector(".site-header").getBoundingClientRect().bottom &&
+          top < innerHeight
+        );
+      },
+      undefined,
+      { timeout: 4000 },
+    );
+    await page.goto(origin + url + "?year=1996", { waitUntil: "networkidle" });
+    assert.equal(await years.count(), 0);
+    assert.ok(!(await page.content()).includes("1996-02-29"));
+    console.log("PASS member gallery year switching, pagination, reset and visitor isolation");
     console.log(
       "PASS mobile story photo, switch, skip, member-only scope and exclusion after save",
     );

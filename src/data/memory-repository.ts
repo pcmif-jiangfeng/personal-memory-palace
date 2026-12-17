@@ -563,7 +563,7 @@ export function recallInMuseum(database: ReturnType<typeof getDatabase>, museumI
 export function galleryOverview(database: ReturnType<typeof getDatabase>, museumId: string, publicOnly = false) {
   const rows = database
     .prepare(
-      `SELECT memories.id,memories.title,memories.stage_id,p.optimized_storage_key AS cover
+      `SELECT memories.id,memories.title,memories.stage_id,memories.event_date,p.optimized_storage_key AS cover
     FROM memories
     LEFT JOIN stages ON stages.id=memories.stage_id AND stages.museum_id=memories.museum_id
     LEFT JOIN memory_images i ON i.memory_id=memories.id AND i.museum_id=memories.museum_id AND i.is_cover=1
@@ -583,9 +583,11 @@ export function galleryOverview(database: ReturnType<typeof getDatabase>, museum
   const byId = new Map(stages.map((stage) => [stage.id, stage]));
   let featured: { id: string; title: string; coverKey: string } | null = null;
   let memoryCount = 0;
+  const years = new Set<string>();
   for (const row of rows) {
     memoryCount++;
     if (publicOnly) recallMemoryIds.push(readString(row, "id"));
+    else if (typeof row.event_date === "string") years.add(row.event_date.slice(0, 4));
     const coverKey = readNullableString(row, "cover");
     if (!featured && coverKey)
       featured = { id: readString(row, "id"), title: readString(row, "title"), coverKey };
@@ -594,7 +596,7 @@ export function galleryOverview(database: ReturnType<typeof getDatabase>, museum
     stage.memoryCount++;
     if (coverKey && stage.previewImageKeys.length < 3) stage.previewImageKeys.push(coverKey);
   }
-  return { stages, featured, memoryCount, recallMemoryIds };
+  return { stages, featured, memoryCount, recallMemoryIds, years: [...years].sort().reverse() };
 }
 
 export function listMemorySummariesInMuseumInDatabase(
@@ -602,11 +604,13 @@ export function listMemorySummariesInMuseumInDatabase(
   museumId: string,
   trashed = false,
   query = "",
-  options: { stageId?: string; offset?: number; publicOnly?: boolean } = {},
-): MemorySummary[] {
+  options: { stageId?: string; offset?: number; publicOnly?: boolean; eventYear?: string } = {},
+): (MemorySummary & { eventDate?: string })[] {
+  const year = options.publicOnly ? undefined : options.eventYear;
   const params: (string | number)[] = [museumId];
   if (query) params.push(`%${query}%`, `%${query}%`);
   if (options.stageId) params.push(options.stageId);
+  if (year) params.push(`${year}-01-01`, `${year}-12-31`);
   if (options.offset !== undefined) params.push(galleryPageSize + 1, options.offset);
   return database
     .prepare(
@@ -615,12 +619,16 @@ export function listMemorySummariesInMuseumInDatabase(
       ${options.publicOnly ? `AND ${publicMemoryPredicate}` : ""}
       ${query ? "AND (memories.title LIKE ? OR memories.story LIKE ?)" : ""}
       ${options.stageId ? "AND memories.stage_id=?" : ""}
-    GROUP BY memories.id ORDER BY memories.created_at DESC, memories.id DESC
+      ${year ? "AND memories.event_date BETWEEN ? AND ?" : ""}
+    GROUP BY memories.id
+    ORDER BY ${year ? "memories.event_date ASC," : ""} memories.created_at DESC, memories.id DESC
     ${options.offset !== undefined ? "LIMIT ? OFFSET ?" : ""}`,
     )
     .all(...params)
-    .map(readMemorySummaryRow)
-    .map(mapMemory);
+    .map((row) => {
+      const memory = mapMemory(readMemorySummaryRow(row));
+      return year ? { ...memory, eventDate: readString(row, "event_date") } : memory;
+    });
 }
 
 export const galleryPageSize = 24;

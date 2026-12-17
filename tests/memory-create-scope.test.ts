@@ -4,7 +4,12 @@ import { initializeDatabase } from "../src/data/database.ts";
 import { createUserInDatabase } from "../src/data/user-repository.ts";
 import { createMuseumInDatabase } from "../src/data/museum-repository.ts";
 import { createMemoryInDatabase } from "../src/data/memory-write-repository.ts";
-import { listAnniversaries } from "../src/data/memory-repository.ts";
+import {
+  galleryOverview,
+  galleryPageSize,
+  listAnniversaries,
+  listMemorySummariesInMuseumInDatabase,
+} from "../src/data/memory-repository.ts";
 import { updateMemoryDetailsInDatabase } from "../src/data/management-repository.ts";
 import { museumToday } from "../src/domain/memory-date.ts";
 import { deleteDraft, listDrafts, readDraft, saveDraft } from "../src/data/memory-drafts.ts";
@@ -74,6 +79,47 @@ test("anniversaries use the event day in China, never the upload date or another
       eventDate: null,
     });
     assert.deepEqual(today(), []);
+  } finally {
+    db.close();
+  }
+});
+
+test("gallery years use member event dates, with stable paging and no foreign or trashed entries", () => {
+  const { db, museums } = fixture();
+  try {
+    const id = museums[0].id;
+    const insert = db.prepare(
+      "INSERT INTO memories (id,museum_id,title,story,created_at,updated_at,event_date) VALUES (?,?,'Title','Story','2025','2025',?)",
+    );
+    insert.run("undated", id, null);
+    insert.run("new-year", id, "2021-01-01");
+    insert.run("first", id, "2020-01-01");
+    insert.run("last", id, "2020-12-31");
+    insert.run("removed", id, "1999-01-01");
+    db.exec("UPDATE memories SET trashed_at='now' WHERE id='removed'");
+    db.exec("UPDATE memories SET event_date='2020-01-01' WHERE id='other-memory'");
+    for (let i = 0; i < galleryPageSize; i++) insert.run("day-" + i, id, "2020-02-29");
+    const { years } = galleryOverview(db, id);
+    assert.deepEqual(years, ["2021", "2020"]);
+    assert.deepEqual(galleryOverview(db, id, true).years, []);
+    const page = (offset: number, eventYear = "2020", publicOnly = false) =>
+      listMemorySummariesInMuseumInDatabase(db, id, false, "", { eventYear, offset, publicOnly });
+    const first = page(0);
+    const second = page(galleryPageSize);
+    assert.equal(first[0].id, "first");
+    assert.equal(first[1].eventDate, "2020-02-29");
+    assert.equal(first[galleryPageSize].id, second[0].id);
+    assert.equal(second.length, 2);
+    assert.equal(second[1].id, "last");
+    assert.equal(new Set([...first, ...second].map((row) => row.id)).size, galleryPageSize + 2);
+    assert.deepEqual(page(0, "2025"), []);
+    assert.deepEqual(page(0, "1999"), []);
+    db.exec("UPDATE memories SET is_public=1 WHERE id IN ('first','undated')");
+    const visible = page(0, "2020", true);
+    assert.ok(visible.some((row) => row.id === "undated"));
+    assert.ok(visible.every((row) => !("eventDate" in row)));
+    assert.deepEqual(galleryOverview(db, id, true).years, []);
+    assert.ok(listMemorySummariesInMuseumInDatabase(db, id).some((row) => row.id === "undated"));
   } finally {
     db.close();
   }
