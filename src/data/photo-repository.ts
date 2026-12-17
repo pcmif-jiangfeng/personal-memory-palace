@@ -214,15 +214,24 @@ const activeReference = `EXISTS (
       AND memories.museum_id IS uploaded_photos.museum_id AND memory_images.museum_id IS uploaded_photos.museum_id
   )`;
 
-// Include both recent uploads and archived photos, using the workspace's definition of "unused".
-export function listStoryPhotosInDatabase(database: ReturnType<typeof getDatabase>, museumId: string) {
+// A private draft only affects its author's prompts, never the shared workspace's usage filter.
+export function listStoryPhotosInDatabase(
+  database: ReturnType<typeof getDatabase>,
+  { museumId, userId }: { museumId: string; userId: string },
+) {
   return database
     .prepare(
       `SELECT id, optimized_storage_key FROM uploaded_photos
        WHERE museum_id = ? AND trashed_at IS NULL AND NOT ${activeReference}
+         AND NOT EXISTS (SELECT 1 FROM photo_deletion_jobs WHERE photo_id = uploaded_photos.id)
+         AND id NOT IN (
+           SELECT photo.value
+           FROM memory_drafts AS draft, json_each(draft.content, '$.photoIds') AS photo
+           WHERE draft.museum_id = ? AND draft.user_id = ? AND photo.type = 'text'
+         )
        ORDER BY random() LIMIT 8`,
     )
-    .all(museumId)
+    .all(museumId, museumId, userId)
     .map((row) => ({ id: readString(row, "id"), key: readString(row, "optimized_storage_key") }));
 }
 

@@ -657,6 +657,16 @@ try {
     assert.ok(!(await ownerDraft.text()).includes("Created from a scoped photo"));
     await page.goto(`${base}/?museumId=${museumA}`, { waitUntil: "networkidle" });
     await page.locator(".private-drafts summary").click();
+    const draftPhoto = page.locator(".private-drafts img").first();
+    await draftPhoto.scrollIntoViewIfNeeded();
+    assert.ok((await draftPhoto.getAttribute("src")).includes(browserPhoto.optimizedStorageKey));
+    await page.waitForFunction(
+      () => document.querySelector(".private-drafts img")?.naturalWidth > 0,
+    );
+    const suggestions = await page
+      .locator(".story-photo img")
+      .evaluateAll((images) => images.map((img) => img.src));
+    assert.ok(!suggestions.some((src) => src.includes(browserPhoto.optimizedStorageKey)));
     await page.locator(".private-drafts a").first().click();
     await page.locator(".memory-form").waitFor();
     assert.equal(

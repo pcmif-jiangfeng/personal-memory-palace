@@ -4,7 +4,7 @@ import type { CreateMemoryInput } from "./memory-write-repository.ts";
 import { requireMuseumAccessInDatabase } from "./museum-access.ts";
 import { ApiError } from "../http/errors.ts";
 import { withTransaction } from "./transaction.ts";
-import { readNumber, readString } from "./row-readers.ts";
+import { readNullableString, readNumber, readString } from "./row-readers.ts";
 
 type Author = { userId: string; museumId: string };
 export type DraftRef = { id: string; version: number };
@@ -18,15 +18,20 @@ function author(db: DatabaseSync, scope: Author) {
 export function listDrafts(db: DatabaseSync, scope: Author) {
   return db
     .prepare(
-      `SELECT id, json_extract(content,'$.title') AS title,
-    json_array_length(content,'$.photoIds') AS count FROM memory_drafts
-    WHERE museum_id=? AND user_id=? ORDER BY updated_at DESC LIMIT 20`,
+      `SELECT d.id, json_extract(d.content,'$.title') AS title,
+        json_array_length(d.content,'$.photoIds') AS count, p.optimized_storage_key AS cover
+       FROM memory_drafts d
+       LEFT JOIN uploaded_photos p ON p.id = json_extract(d.content,'$.coverPhotoId')
+         AND p.museum_id = d.museum_id AND p.trashed_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM photo_deletion_jobs WHERE photo_id = p.id)
+       WHERE d.museum_id=? AND d.user_id=? ORDER BY d.updated_at DESC, d.id DESC LIMIT 20`,
     )
     .all(...author(db, scope))
     .map((row) => ({
       id: readString(row, "id"),
       title: readString(row, "title"),
       count: readNumber(row, "count"),
+      coverKey: readNullableString(row, "cover"),
     }));
 }
 

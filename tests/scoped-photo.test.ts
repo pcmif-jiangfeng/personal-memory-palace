@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { initializeDatabase } from "../src/data/database.ts";
+import { deleteDraft, listDrafts, saveDraft } from "../src/data/memory-drafts.ts";
 import { createUserInDatabase } from "../src/data/user-repository.ts";
 import { createMuseumInDatabase } from "../src/data/museum-repository.ts";
 import {
@@ -55,14 +56,46 @@ function fixture() {
     foreignMuseum: museums[1].id,
   };
 }
+test("only the draft author skips its photos in story prompts until the draft is removed", () => {
+  const { db, owner, member } = fixture();
+  try {
+    const key = museumPhotoStorageKey(member.museumId);
+    db.prepare(
+      "INSERT INTO uploaded_photos (id,museum_id,original_name,mime_type,optimized_storage_key,width,height,created_at) VALUES ('second',?,'photo','image/webp',?,1,1,'now')",
+    ).run(member.museumId, key);
+    const input = {
+      title: "",
+      story: "未写完",
+      photoIds: ["own", "second"],
+      coverPhotoId: "second",
+    };
+    const first = saveDraft(db, member, input);
+    const second = saveDraft(db, member, { ...input, photoIds: ["second"] });
+    assert.deepEqual(listStoryPhotosInDatabase(db, member), []);
+    assert.equal(listStoryPhotosInDatabase(db, owner).length, 2);
+    assert.equal(listDrafts(db, member)[0].coverKey, key);
+    assert.deepEqual(listDrafts(db, owner), []);
+    deleteDraft(db, member, first);
+    assert.deepEqual(
+      listStoryPhotosInDatabase(db, member).map((p) => p.id),
+      ["own"],
+    );
+    db.exec("UPDATE uploaded_photos SET trashed_at='now' WHERE id='second'");
+    assert.equal(listDrafts(db, member)[0].coverKey, null);
+    db.exec("UPDATE uploaded_photos SET trashed_at=NULL WHERE id='second'");
+    deleteDraft(db, member, second);
+    assert.equal(listStoryPhotosInDatabase(db, member).length, 2);
+  } finally {
+    db.close();
+  }
+});
+
 test("story photos include recent and archived photos only while unused in this museum", () => {
-  const {
-    db,
-    member: { museumId },
-  } = fixture();
+  const { db, member } = fixture();
+  const { museumId } = member;
   try {
     const ids = () =>
-      listStoryPhotosInDatabase(db, museumId)
+      listStoryPhotosInDatabase(db, member)
         .map((p) => p.id)
         .sort();
     assert.deepEqual(ids(), ["own"]);

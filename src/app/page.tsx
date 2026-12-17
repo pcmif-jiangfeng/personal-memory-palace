@@ -57,7 +57,7 @@ export default async function LifeGalleryPage({
   const anniversaries = page === 1 ? listAnniversaries(db, scope.museumId, today) : [];
   const storyPhotos =
     page === 1
-      ? listStoryPhotosInDatabase(db, scope.museumId).map(({ id, key }) => ({
+      ? listStoryPhotosInDatabase(db, scope).map(({ id, key }) => ({
           id,
           src: imageVariantUrl(imageStorage.resolve(key).publicPath),
         }))
@@ -97,6 +97,15 @@ export default async function LifeGalleryPage({
                   key={draft.id}
                   href={`/memories/new?museumId=${encodeURIComponent(scope.museumId)}&draft=${draft.id}`}
                 >
+                  {draft.coverKey && (
+                    <img
+                      src={imageVariantUrl(imageStorage.resolve(draft.coverKey).publicPath)}
+                      alt=""
+                      loading="lazy"
+                      width={56}
+                      height={56}
+                    />
+                  )}
                   <span>{draft.title.trim() || "未命名的记忆"}</span>
                   <small>{draft.count} 张照片</small>
                 </a>

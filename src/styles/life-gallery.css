@@ -198,6 +198,14 @@
   padding-block: 0.8rem;
   overflow-wrap: anywhere;
 }
+.private-drafts img {
+  flex: none;
+  object-fit: cover;
+}
+.private-drafts a span {
+  flex: 1;
+  min-width: 0;
+}
 .private-drafts small {
   color: var(--muted);
   white-space: nowrap;
