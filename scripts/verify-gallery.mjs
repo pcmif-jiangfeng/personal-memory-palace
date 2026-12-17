@@ -143,10 +143,27 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     assert.equal(await panel.locator("h3").innerText(), "a-memory-title");
     assert.ok((await panel.locator(".hall-photo").getAttribute("src")).includes(key));
     await panel.getByRole("button", { name: "关闭" }).tap();
+    assert.match(await interaction.innerText(), /相框 01/);
+    await page.getByRole("button", { name: /导览/ }).tap();
+    await panel.getByText("人生章节", { exact: false }).tap();
+    await panel.getByRole("link", { name: /走进「a-stage-title」/ }).tap();
+    await page.waitForURL(origin + "/hall?museumId=" + museumId + "&chapter=a-stage");
+    assert.equal(await page.locator(".hall-title h1").innerText(), "a-stage-title");
+    await page.getByRole("button", { name: /导览/ }).tap();
+    await panel.getByText(/窗边相框 01/).tap();
+    await panel.getByRole("link", { name: /阅读完整记忆/ }).tap();
+    await page.waitForURL(origin + "/memories/a-memory?museumId=" + museumId);
+    await page.goBack();
+    await interaction.filter({ hasText: "窗边相框 01" }).waitFor({ timeout: 5000 });
+    assert.equal(await panel.count(), 0);
+    await page.getByRole("link", { name: /中央大厅/ }).tap();
+    await interaction.filter({ hasText: "人生章节" }).waitFor({ timeout: 5000 });
     await page.getByRole("link", { name: /网页模式/ }).tap();
     await page.waitForURL(home, { waitUntil: "load" });
     await page.locator(".gallery-entrance").waitFor();
-    console.log("PASS mobile hall, scoped clock and frame, return to classic gallery");
+    console.log(
+      "PASS mobile hall, scoped clock and frame, chapter and position restoration, return to classic gallery",
+    );
     const entrance = page.locator(".gallery-entrance");
     const print = entrance.locator("figure");
     assert.equal(await entrance.locator("h1").innerText(), "MUSEUM-owner");

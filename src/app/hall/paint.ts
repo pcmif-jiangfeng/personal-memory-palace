@@ -1,4 +1,4 @@
-import { exhibits, frames, scenery, type Exhibit, type Point } from "./floor";
+import { gallery, type Floor, type Exhibit, type Point } from "./floor";
 
 export type Walker = Point & { direction: number; step: number };
 export type Camera = Point & { width: number; height: number };
@@ -57,9 +57,9 @@ function gear(c: CanvasRenderingContext2D, angle: number) {
   c.restore();
 }
 
-export function createPainter(canvas: HTMLCanvasElement, covers: (string | null)[]) {
+export function createPainter(canvas: HTMLCanvasElement, floor: Floor, covers: (string | null)[]) {
   const c = canvas.getContext("2d", { alpha: false })!;
-  const [room, objects, sheet] = ["atrium", "exhibits", "walker"].map((name) =>
+  const [room, objects, sheet] = [floor.room, floor.objects, "walker"].map((name) =>
     loadImage("/hall/" + name + ".png"),
   );
   const prints = covers.map((src) => (src ? loadImage(src) : null));
@@ -84,6 +84,19 @@ export function createPainter(canvas: HTMLCanvasElement, covers: (string | null)
     c.fill();
     c.drawImage(sheet, step * 32, direction * 40, 32, 40, x - 16, y - 39, 32, 40);
   }
+  function print(i: number) {
+    const img = prints[i];
+    if (!img?.naturalWidth) return;
+    const [left, top, right, bottom] = floor.prints[i];
+    const width = right - left,
+      height = bottom - top;
+    c.fillStyle = "#f6e4bf";
+    c.fillRect(left, top, width, height);
+    const scale = Math.min(width / img.naturalWidth, height / img.naturalHeight);
+    const w = Math.max(1, Math.round(scale * img.naturalWidth)),
+      h = Math.max(1, Math.round(scale * img.naturalHeight));
+    c.drawImage(img, left + Math.floor((width - w) / 2), top + Math.floor((height - h) / 2), w, h);
+  }
   function paint(
     walker: Walker,
     seconds: number,
@@ -98,15 +111,18 @@ export function createPainter(canvas: HTMLCanvasElement, covers: (string | null)
     camera.y = Math.round(Math.max(0, Math.min(384 - height, walker.y - height * 0.74)));
     c.setTransform(1, 0, 0, 1, -camera.x, -camera.y);
     c.drawImage(room, 0, 0);
-    prints.forEach((img, i) => {
-      if (!img?.naturalWidth) return;
-      c.fillStyle = "#f6e4bf";
-      c.fillRect(frames[i] - 16, 70, 32, 24);
-      const scale = Math.min(32 / img.naturalWidth, 24 / img.naturalHeight);
-      const w = Math.max(1, Math.round(scale * img.naturalWidth)),
-        h = Math.max(1, Math.round(scale * img.naturalHeight));
-      c.drawImage(img, frames[i] - Math.round(w / 2), 82 - Math.round(h / 2), w, h);
+    prints.forEach((_, i) => {
+      if (!floor.scenery.some((item) => item.frame === i)) print(i);
     });
+    if (floor === gallery) {
+      // Flecks of sunlight on the water between the window mullions.
+      for (let i = 0; i < 19; i++) {
+        const x = 299 + ((i * 19) % 40),
+          y = 84 + ((i * 7) % 22);
+        c.fillStyle = "rgba(255,250,183," + (0.44 + 0.4 * Math.sin(seconds * 2.5 + i)) + ")";
+        c.fillRect(x, y, 2 + (i % 5), 1);
+      }
+    }
     // Late-afternoon light from the high window, before foreground objects.
     c.save();
     c.globalAlpha = 0.055 + Math.sin(seconds * 0.54) * 0.017;
@@ -133,12 +149,14 @@ export function createPainter(canvas: HTMLCanvasElement, covers: (string | null)
     for (const {
       sprite: [x, y, right, bottom],
       clock,
-    } of scenery) {
+      frame,
+    } of floor.scenery) {
       if (!drawn && walker.y < bottom) {
         player(walker);
         drawn = true;
       }
       c.drawImage(objects, x, y, right - x, bottom - y, x, y, right - x, bottom - y);
+      if (frame !== undefined) print(frame);
       if (clock) gear(c, seconds * 0.065 + turn * tau * 1.5);
       // Keep the walker readable through tall exhibits without flattening their depth.
       if (walker.y < bottom && walker.y > y && walker.x > x && walker.x < right) {
@@ -162,7 +180,7 @@ export function createPainter(canvas: HTMLCanvasElement, covers: (string | null)
       c.fillRect(x, y, 1, 1);
     }
     c.globalAlpha = 1;
-    for (const item of exhibits) {
+    for (const item of floor.exhibits) {
       const [l, t, r] = item.hit;
       const active = focus === item;
       const x = Math.round((l + r) / 2),

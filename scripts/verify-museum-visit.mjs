@@ -152,6 +152,19 @@ try {
   const hallHtml = await (await get(hall, cookies[2])).text();
   assert.ok(hallHtml.includes("a-private-story"));
   assert.ok(!hallHtml.includes("b-private-story"));
+  const chapterUrl = hall + "&chapter=";
+  for (const id of ["b-stage", "", "a-stage&chapter=b-stage"]) {
+    assert.equal((await get(chapterUrl + id, cookies[2])).status, 404);
+  }
+  db.prepare(
+    "INSERT INTO stages (id,museum_id,title,created_at,updated_at) VALUES ('empty',?,'Empty','now','now')",
+  ).run(museumId);
+  const emptyRoom = await get(chapterUrl + "empty", cookies[2]);
+  assert.equal(emptyRoom.status, 200);
+  assert.ok(!(await emptyRoom.text()).includes("a-private-story"));
+  db.exec("UPDATE stages SET trashed_at='now' WHERE id='empty'");
+  assert.equal((await get(chapterUrl + "empty", cookies[2])).status, 404);
+  db.exec("DELETE FROM stages WHERE id='empty'");
   if (process.env.PALACE_TEST_PLAYWRIGHT) {
     const { verifyGallery } = await import("./verify-gallery.mjs");
     await verifyGallery({ db, directory, museumId, origin, url, key: keys[0], cookie: cookies[0] });

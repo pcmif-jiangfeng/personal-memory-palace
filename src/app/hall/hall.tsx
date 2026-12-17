@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { recallMemory } from "@/client/memory-api";
 import { collectionUrl, exhibitionUrl } from "@/domain/gallery-links";
-import { exhibits, type Exhibit } from "./floor";
+import { atrium, gallery, type Exhibit } from "./floor";
 import { walk } from "./walk";
 
 type Memory = { id: string; title: string; story: string; photo?: string | null };
 type HallProps = {
+  positionKey: string;
+  chapter?: { id: string; title: string; description: string };
   museumId: string;
   name: string;
   memories: Memory[];
@@ -54,7 +56,7 @@ function Reading({ memory, museumId }: { memory: Memory; museumId: string }) {
   );
 }
 
-function Contents({ item, museumId, memories, stages }: { item: Exhibit } & HallProps) {
+function Contents({ chapter, item, museumId, memories, stages }: { item: Exhibit } & HallProps) {
   const query = "?museumId=" + encodeURIComponent(museumId);
   const workspace = (
     <a className="hall-action" href={"/workspace" + query}>
@@ -88,19 +90,46 @@ function Contents({ item, museumId, memories, stages }: { item: Exhibit } & Hall
           </button>
         </>
       );
+    case "exit":
+      return (
+        <a className="hall-action" href={"/hall" + query}>
+          回到中央大厅 →
+        </a>
+      );
+    case "ship":
+      return (
+        chapter && (
+          <>
+            <h3>{chapter.title}</h3>
+            <p>
+              {chapter.description ||
+                (memories.length
+                  ? "窗边的相框和两侧的画架，收藏着这段时光。"
+                  : "展厅已经准备好了，等你放进第一段记忆。")}
+            </p>
+            <a className="hall-action" href={"/stages/" + encodeURIComponent(chapter.id) + query}>
+              查看完整章节 →
+            </a>
+          </>
+        )
+      );
     case "chapters":
       return (
         <>
           {stages.length ? (
-            stages.map((stage) => (
-              <a
-                className="hall-row"
-                key={stage.id}
-                href={"/stages/" + encodeURIComponent(stage.id) + query}
-              >
-                {stage.title} ↗
-              </a>
-            ))
+            stages.map((stage) =>
+              stage.id === chapter?.id ? (
+                <p key={stage.id}>{stage.title} · 正在参观</p>
+              ) : (
+                <a
+                  className="hall-row"
+                  key={stage.id}
+                  href={"/hall" + query + "&chapter=" + encodeURIComponent(stage.id)}
+                >
+                  走进「{stage.title}」 →
+                </a>
+              ),
+            )
           ) : (
             <p>这里还没有章节。为一段时光起个名字吧。</p>
           )}
@@ -136,7 +165,11 @@ function Contents({ item, museumId, memories, stages }: { item: Exhibit } & Hall
         <Reading museumId={museumId} memory={memory} />
       ) : (
         <>
-          <p>这幅小画替你留了一个位置。写下新的记忆，它就会出现在展墙上。</p>
+          <p>
+            {chapter
+              ? "这幅小画替你留了一个位置。把记忆放进这个章节，就能在这里看到它。"
+              : "这幅小画替你留了一个位置。写下新的记忆，它就会出现在展墙上。"}
+          </p>
           {workspace}
         </>
       );
@@ -145,7 +178,9 @@ function Contents({ item, museumId, memories, stages }: { item: Exhibit } & Hall
 }
 
 export function Hall(props: HallProps) {
-  const { museumId, name, memories } = props;
+  const { positionKey, museumId, name, memories, chapter } = props;
+  const floor = chapter ? gallery : atrium;
+  const title = chapter?.title ?? "中央大厅";
   const canvas = useRef<HTMLCanvasElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef<Exhibit | null>(null);
@@ -155,35 +190,49 @@ export function Hall(props: HallProps) {
   useEffect(() => {
     const engine = walk(
       canvas.current!,
+      floor,
+      positionKey,
       memories.map((m) => m.photo ?? null),
       setNear,
       setPanel,
     );
     game.current = engine;
+    const resume = (event: PageTransitionEvent) => {
+      if (event.persisted) dialog.current?.close();
+    };
+    window.addEventListener("pageshow", resume);
     return () => {
+      window.removeEventListener("pageshow", resume);
       engine.destroy();
       game.current = null;
     };
-  }, [memories]);
+  }, [floor, memories, positionKey]);
   useEffect(() => {
     game.current?.pause(Boolean(panel));
     if (panel) dialog.current?.showModal();
   }, [panel]);
   return (
-    <section className="hall" aria-label="中央大厅">
+    <section className="hall" aria-label={title}>
       <canvas
         ref={canvas}
-        aria-label="中央大厅。用方向键或 WASD 行走，靠近展品按 E 互动。也可以在导览中选择目的地。"
+        aria-label={title + "。用方向键或 WASD 行走，靠近展品按 E 互动。也可以在导览中选择目的地。"}
       />
       <header className="hall-header">
         <div className="hall-title">
           <span aria-hidden="true">✦</span>
           <div>
-            <h1>中央大厅</h1>
-            <small>{name}</small>
+            <h1 title={title}>{title}</h1>
+            <small>
+              {chapter ? "人生章节 · " : ""}
+              {name}
+            </small>
           </div>
         </div>
-        <a href={"/?museumId=" + encodeURIComponent(museumId)}>← 网页模式</a>
+        {chapter ? (
+          <a href={"/hall?museumId=" + encodeURIComponent(museumId)}>← 中央大厅</a>
+        ) : (
+          <a href={"/?museumId=" + encodeURIComponent(museumId)}>← 网页模式</a>
+        )}
       </header>
       <div className="hall-controls">
         <button type="button" onClick={() => setPanel("guide")}>
@@ -220,7 +269,9 @@ export function Hall(props: HallProps) {
         }}
       >
         <div className="hall-dialog-title">
-          <h2 id="hall-panel-title">{panel === "guide" ? "大厅导览" : panel?.label}</h2>
+          <h2 id="hall-panel-title">
+            {panel === "guide" ? (chapter ? "展厅导览" : "大厅导览") : panel?.label}
+          </h2>
           <button aria-label="关闭" type="button" onClick={() => dialog.current?.close()}>
             ×
           </button>
@@ -231,7 +282,7 @@ export function Hall(props: HallProps) {
               点击地面或拖动行走，也可以用方向键或 WASD 移动。靠近金色光点后按
               E，或直接选择下方目的地。
             </p>
-            {exhibits.map((item) => (
+            {floor.exhibits.map((item) => (
               <button
                 className="hall-row"
                 type="button"

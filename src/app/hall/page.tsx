@@ -8,7 +8,7 @@ import {
 import { memoryPageScope } from "@/memory-page-scope";
 import { imageStorage } from "@/storage/local-image-storage";
 import { imageVariantUrl } from "@/components/image-variant-url";
-import { frames } from "./floor";
+import { atrium, gallery } from "./floor";
 import { Hall } from "./hall";
 import "./hall.css";
 
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function HallPage({
   searchParams,
 }: {
-  searchParams: Promise<{ museumId?: string }>;
+  searchParams: Promise<{ museumId?: string; chapter?: string | string[] }>;
 }) {
   const params = await searchParams;
   let scope;
@@ -31,8 +31,14 @@ export default async function HallPage({
   const db = getDatabase();
   const profile = memberGalleryProfile(db, museumId);
   if (!profile) notFound();
-  const memories = listMemorySummariesInMuseumInDatabase(db, museumId, false, "", { offset: 0 })
-    .slice(0, frames.length)
+  const stages = listStagesInMuseumInDatabase(db, museumId);
+  const chapter = stages.find((stage) => stage.id === params.chapter);
+  if (params.chapter !== undefined && !chapter?.id) notFound();
+  const memories = listMemorySummariesInMuseumInDatabase(db, museumId, false, "", {
+    offset: 0,
+    stageId: chapter?.id,
+  })
+    .slice(0, (chapter ? gallery : atrium).prints.length)
     .map(({ id, title, coverKey, story }) => ({
       id,
       title,
@@ -41,14 +47,18 @@ export default async function HallPage({
         ? imageVariantUrl(imageStorage.resolve(coverKey).publicPath, "preview")
         : null,
     }));
-  const stages = listStagesInMuseumInDatabase(db, museumId).map(({ id, title }) => ({ id, title }));
+  const positionKey = "hall:" + JSON.stringify([scope.userId, museumId, chapter?.id]);
   return (
     <Hall
-      key={museumId}
+      key={positionKey}
+      positionKey={positionKey}
+      chapter={
+        chapter && { id: chapter.id, title: chapter.title, description: chapter.description }
+      }
       museumId={museumId}
       name={profile.name}
       memories={memories}
-      stages={stages}
+      stages={stages.map(({ id, title }) => ({ id, title }))}
     />
   );
 }

@@ -94,6 +94,9 @@ body:has(.hall) .background-music-toggle span:last-child {
   color: #ffdc85;
 }
 .hall-title h1 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font:
     600 1.1rem/1.4 Georgia,
     "Songti SC",
@@ -273,7 +276,6 @@ body:has(.hall) .background-music-toggle span:last-child {
   .hall-title h1 {
     font-size: 1rem;
     letter-spacing: 0.06em;
-    white-space: nowrap;
   }
   .hall-title > span {
     display: none;
@@ -286,5 +288,19 @@ body:has(.hall) .background-music-toggle span:last-child {
   .hall-touch,
   .hall-title small {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hall canvas {
+    animation: hall-arrival 0.42s ease-out;
+  }
+}
+@keyframes hall-arrival {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }

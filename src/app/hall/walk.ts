@@ -1,4 +1,4 @@
-import { contains, exhibits, nearest, route, walkable, type Exhibit, type Point } from "./floor";
+import { contains, type Floor, nearest, route, walkable, type Exhibit, type Point } from "./floor";
 import { createPainter, type Walker } from "./paint";
 
 const directions: Record<string, number[]> = {
@@ -14,12 +14,38 @@ const directions: Record<string, number[]> = {
 
 export function walk(
   canvas: HTMLCanvasElement,
+  floor: Floor,
+  positionKey: string,
   covers: (string | null)[],
   onNear: (item?: Exhibit) => void,
   onUse: (item: Exhibit) => void,
 ) {
-  const { paint, camera, dispose } = createPainter(canvas, covers);
+  const { paint, camera, dispose } = createPainter(canvas, floor, covers);
   const walker: Walker = { x: 320, y: 268, direction: 0, step: 0 };
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(positionKey) ?? "null");
+    if (
+      saved &&
+      Number.isFinite(saved.x) &&
+      Number.isFinite(saved.y) &&
+      walkable(floor, saved) &&
+      [0, 1, 2, 3].includes(saved.direction)
+    ) {
+      walker.x = saved.x;
+      walker.y = saved.y;
+      walker.direction = saved.direction;
+    }
+  } catch {
+    // Storage may be disabled, or the saved position may be malformed.
+  }
+  function remember() {
+    const { x, y, direction } = walker;
+    try {
+      sessionStorage.setItem(positionKey, JSON.stringify({ x, y, direction }));
+    } catch {
+      // Walking and interacting still work without browser storage.
+    }
+  }
   const keys = new Set<string>();
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   let path: Point[] = [];
@@ -41,6 +67,7 @@ export function walk(
   }
   function interact(item: Exhibit) {
     stop();
+    remember();
     if (item.kind === "clock" && !reduced.matches) {
       turn = 0;
       turning = item;
@@ -49,17 +76,17 @@ export function walk(
   function go(point: Point, item?: Exhibit) {
     stop();
     if (turning) return;
-    if (item && item === nearest(walker)) {
+    if (item && item === nearest(floor, walker)) {
       interact(item);
       return;
     }
-    path = route(walker, point);
+    path = route(floor, walker, point);
     if (path.length) destination = item;
   }
   function keydown(e: KeyboardEvent) {
     if (paused || turning || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code === "KeyE") {
-      const item = nearest(walker);
+      const item = nearest(floor, walker);
       if (item && !e.repeat) interact(item);
     } else if (Object.hasOwn(directions, e.code)) {
       e.preventDefault();
@@ -79,7 +106,7 @@ export function walk(
     y: camera.y + (y * camera.height) / canvas.clientHeight,
   });
   const pick = (point: Point) =>
-    exhibits.find(({ hit: [left, top, right, bottom] }) =>
+    floor.exhibits.find(({ hit: [left, top, right, bottom] }) =>
       contains([left, top - 16, right, bottom], point),
     );
   function down(e: PointerEvent) {
@@ -127,9 +154,9 @@ export function walk(
         walker.y = point.y;
         path.shift();
         if (!path.length && destination) {
-          interact(destination);
           walker.direction = 1;
           walker.step = 0;
+          interact(destination);
           return;
         }
       } else {
@@ -151,8 +178,8 @@ export function walk(
       if (d > (stick ? 5 : 0)) {
         const x = walker.x + (dx * speed) / d,
           y = walker.y + (dy * speed) / d;
-        if (walkable({ x, y: walker.y })) walker.x = x;
-        if (walkable({ x: walker.x, y })) walker.y = y;
+        if (walkable(floor, { x, y: walker.y })) walker.x = x;
+        if (walkable(floor, { x: walker.x, y })) walker.y = y;
       }
     }
     const dx = walker.x - start.x,
@@ -177,7 +204,7 @@ export function walk(
         turning = undefined;
       }
     } else advance(dt);
-    const next = nearest(walker);
+    const next = nearest(floor, walker);
     if (next !== near) {
       near = next;
       onNear(near);
@@ -196,6 +223,7 @@ export function walk(
   const options = { signal: events.signal };
   window.addEventListener("keydown", keydown, options);
   window.addEventListener("keyup", keyup, options);
+  window.addEventListener("pagehide", remember, options);
   window.addEventListener("blur", stop, options);
   canvas.addEventListener("pointerdown", down, options);
   canvas.addEventListener("pointermove", move, options);
@@ -212,6 +240,7 @@ export function walk(
       }
     },
     destroy() {
+      remember();
       events.abort();
       cancelAnimationFrame(frame);
       dispose();
