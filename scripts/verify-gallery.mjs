@@ -133,8 +133,16 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     await prompt.scrollIntoViewIfNeeded();
     const write = prompt.getByRole("link", { name: "写下这段记忆" });
     const first = await write.getAttribute("href");
+    const question = prompt.locator(".story-question");
+    const original = await question.textContent();
+    await prompt.getByText("换个问题").tap();
+    const changed = await question.textContent();
+    assert.notEqual(changed, original);
+    const photoId = (href) => new URL(href, origin).searchParams.get("photos");
+    assert.equal(photoId(first), photoId(await write.getAttribute("href")));
     await prompt.getByText("换一张照片").tap();
-    assert.notEqual(await write.getAttribute("href"), first);
+    assert.notEqual(await question.textContent(), changed);
+    assert.notEqual(photoId(await write.getAttribute("href")), photoId(first));
     await prompt.getByText("暂时跳过").tap();
     assert.equal(await prompt.count(), 0);
     await page.reload({ waitUntil: "networkidle" });
@@ -144,8 +152,11 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
       false,
     );
+    const chosenQuestion = await question.textContent();
     await write.tap();
     await page.locator(".memory-form").waitFor();
+    await page.getByText(chosenQuestion, { exact: true }).waitFor();
+    assert.equal(await page.locator(".memory-form textarea").inputValue(), "");
     const selected = new URL(page.url()).searchParams.get("photos");
     assert.ok(["untold-1", "untold-2"].includes(selected));
     assert.equal(new URL(page.url()).searchParams.get("museumId"), museumId);

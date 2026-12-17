@@ -18,6 +18,7 @@ interface EditorPhoto {
 }
 
 interface EditorProps {
+  storyHint?: string;
   draftKey: string;
   photos: EditorPhoto[];
   stages: Stage[];
@@ -37,7 +38,7 @@ export function MemoryEditor(props: EditorProps) {
   return hydrated ? <DraftEditor {...props} /> : <p>{copy.editor.loading}</p>;
 }
 
-function DraftEditor({ draftKey, photos, stages, memories, museumId }: EditorProps) {
+function DraftEditor({ draftKey, photos, stages, memories, museumId, storyHint }: EditorProps) {
   const router = useRouter();
   const empty: MemoryDraft = {
     title: "",
@@ -172,7 +173,7 @@ function DraftEditor({ draftKey, photos, stages, memories, museumId }: EditorPro
       </label>
       <label className="form-field">
         <span>{copy.editor.story}</span>
-        <small>{copy.editor.storyHint}</small>
+        <small>{storyHint ?? copy.editor.storyHint}</small>
         <textarea
           name="story"
           required

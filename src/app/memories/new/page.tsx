@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function MemoryEditorPage({
   searchParams,
 }: {
-  searchParams: Promise<{ photos?: string | string[]; museumId?: string }>;
+  searchParams: Promise<{ photos?: string | string[]; museumId?: string; prompt?: string }>;
 }) {
   const params = await searchParams;
   let scope;
@@ -46,6 +46,11 @@ export default async function MemoryEditorPage({
       <MemoryEditor
         key={draftKey}
         draftKey={draftKey}
+        storyHint={
+          typeof params.prompt === "string" && /^\d+$/.test(params.prompt)
+            ? copy.gallery.storyQuestions[Number(params.prompt)]
+            : undefined
+        }
         museumId={scope.museumId}
         photos={photos}
         stages={listActiveStages(false, scope.museumId)}

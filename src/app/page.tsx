@@ -1,4 +1,5 @@
 import { MemoryCard } from "@/components/memory-card";
+import { randomInt } from "node:crypto";
 import { PageIntro } from "@/components/page-intro";
 import { StageCard } from "@/components/stage-card";
 import { StageCarousel } from "@/components/stage-carousel";
@@ -96,7 +97,12 @@ export default async function LifeGalleryPage({
         )}
       </section>
       {storyPhotos.length > 0 && (
-        <StoryPhoto key={scope.museumId} museumId={scope.museumId} photos={storyPhotos} />
+        <StoryPhoto
+          key={scope.museumId}
+          museumId={scope.museumId}
+          photos={storyPhotos}
+          initialQuestion={randomInt(copy.gallery.storyQuestions.length)}
+        />
       )}
       <section className="recall-section section-shell">
         <div>
