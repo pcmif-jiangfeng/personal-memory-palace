@@ -14,7 +14,7 @@ config=$root/config/app.env
 old=$(docker inspect -f '{{.Id}}' "$app")
 inspect() { docker inspect -f "$1" "$old"; }
 [[ $(inspect '{{.State.Running}} {{.HostConfig.NetworkMode}} {{.HostConfig.RestartPolicy.Name}}') == 'true bridge unless-stopped' ]] || { echo 'Check network, state and restart policy.' >&2; exit 1; }
-mounts=$(inspect '{{range .Mounts}}{{println .Type .Source .Destination .RW}}{{end}}' | sort)
+mounts=$(inspect '{{range .Mounts}}{{println .Type .Source .Destination .RW}}{{end}}' | awk NF | sort)
 expected=$(printf 'bind %s/backups /app/backups true\nbind %s/data /app/data true' "$root" "$root" | sort)
 [[ $mounts == "$expected" ]] || { echo 'Unexpected mounts. Check data and backups.' >&2; exit 1; }
 binding=$(inspect '{{range $port, $list := .HostConfig.PortBindings}}{{range $list}}{{println $port .HostIp .HostPort}}{{end}}{{end}}')

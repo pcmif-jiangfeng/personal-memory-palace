@@ -4,7 +4,7 @@ set -euo pipefail
 script=$(cd "$(dirname "$0")/.." && pwd)/scripts/update-tencent.sh
 sandbox=$(mktemp -d)
 trap 'rm -rf -- "$sandbox"' EXIT
-for failure in mounts build backup probe switch health unavailable success; do
+for failure in mounts readonly wrong_path missing build backup probe switch health unavailable success docker_newline; do
   export failure fixture="$sandbox/$failure"
   mkdir -p "$fixture"/{data,backups,config}
   echo old > "$fixture/data/palace.sqlite"
@@ -31,9 +31,15 @@ for failure in mounts build backup probe switch health unavailable success; do
           '{{.Image}}') echo old-image ;;
           *NetworkMode*) echo 'true bridge unless-stopped' ;;
           *Mounts*)
-            echo "bind $fixture/data /app/data true"
-            echo "bind $fixture/backups /app/backups true"
-            if [[ $failure == mounts ]]; then echo extra; fi ;;
+            case $failure in
+              readonly) echo "bind $fixture/data /app/data false" ;;
+              wrong_path) echo "bind $fixture/other /app/data true" ;;
+              *) echo "bind $fixture/data /app/data true" ;;
+            esac
+            if [[ $failure != missing ]]; then echo "bind $fixture/backups /app/backups true"; fi
+            if [[ $failure == mounts ]]; then echo "bind $fixture/extra /extra true"; fi
+            # Docker CLI adds its own newline after the template's final println.
+            if [[ $failure != success ]]; then echo; fi ;;
           *PortBindings*) echo '3000/tcp  80' ;;
           *Config.Labels*) cat "$fixture/tag" ;;
           '') test -e "$fixture/tag" ;;
@@ -65,13 +71,16 @@ for failure in mounts build backup probe switch health unavailable success; do
   export -f docker curl sleep flock
   result=0
   bash "$fixture/run.sh" --maintenance || result=$?
-  if [[ $failure == success ]]; then
+  if [[ $failure == mounts || $failure == readonly || $failure == wrong_path || $failure == missing ]]; then
+    [[ $result != 0 && ! -e $fixture/staging && $(cat "$fixture/status") == running ]]
+  elif [[ $failure == success || $failure == docker_newline ]]; then
     [[ $result == 0 && $(cat "$fixture/data/palace.sqlite") == new ]]
     [[ $(cat "$fixture"/staging/*/old-data/palace.sqlite) == old ]]
   elif [[ $failure == unavailable ]]; then
     [[ $result != 0 && $(cat "$fixture/data/palace.sqlite") == new ]]
     [[ $(cat "$fixture"/staging/*/old-data/palace.sqlite) == old ]]
   else
+    [[ -d $fixture/staging ]]
     [[ $result != 0 && $(cat "$fixture/data/palace.sqlite") == old ]]
     [[ $(cat "$fixture/status") == running && $(cat "$fixture/name") == personal-memory-palace ]]
     if [[ $failure == health ]]; then
