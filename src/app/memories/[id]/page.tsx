@@ -180,7 +180,11 @@ export default async function MemoryExhibitionPage({
             ) : (
               <p className="quiet-empty">多年以后再看这一刻，你又想起了什么？</p>
             )}
-            <LaterNoteComposer memoryId={memory.id} museumId={scope.museumId} />
+            <LaterNoteComposer
+              userId={scope.userId}
+              memoryId={memory.id}
+              museumId={scope.museumId}
+            />
           </div>
         </section>
         {memory.relatedMemories.length > 0 ? (

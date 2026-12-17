@@ -240,6 +240,9 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     await saveNote.tap();
     await composer.getByRole("alert").waitFor();
     assert.equal(await noteInput.inputValue(), "还记得那把蓝伞。");
+    await page.reload({ waitUntil: "load" });
+    await composer.getByText(/已恢复此标签页/).waitFor();
+    assert.equal(await noteInput.inputValue(), "还记得那把蓝伞。");
     assert.equal(await page.locator(".later-notes-list .later-note").count(), 0);
     await saveNote.tap();
     await composer.getByRole("status").waitFor();
@@ -286,12 +289,18 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     assert.equal(new URL(page.url()).searchParams.get("year"), "1996");
     assert.equal(await pager.locator('[rel="next"]').count(), 0);
     assert.match(await pager.innerText(), /25 \/ 25/);
+    await noteInput.fill("这一年还去过海边");
     await pager.locator('[rel="prev"]').tap();
     await pager.getByText(/24 \/ 25/).waitFor();
+    assert.equal(await noteInput.inputValue(), "");
     assert.equal(new URL(page.url()).searchParams.get("museumId"), museumId);
     assert.ok((await pager.locator('[rel="next"]').innerText()).includes(lastTitle));
     await pager.locator('[rel="next"]').tap();
     await pager.getByText(/25 \/ 25/).waitFor();
+    assert.equal(await noteInput.inputValue(), "这一年还去过海边");
+    await noteInput.fill("");
+    await page.reload({ waitUntil: "load" });
+    assert.equal(await noteInput.inputValue(), "");
     await pager.locator(".pager-return").tap();
     await page.waitForURL(home + "&year=1996&page=2#" + lastId);
     assert.equal(await cards.locator("h3").innerText(), lastTitle);
@@ -315,6 +324,7 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     assert.equal(await cards.locator("time").getAttribute("datetime"), eventDate);
     await cards.tap();
     await pager.getByText(/1 \/ 1/).waitFor();
+    assert.equal(await noteInput.inputValue(), "");
     assert.equal(await pager.locator("[rel]").count(), 0);
     await pager.locator(".pager-return").tap();
     await years.waitFor();

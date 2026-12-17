@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
+import { useDraftHydration } from "./use-draft-hydration";
 import { parseDraft, type MemoryDraft } from "@/client/memory-draft";
 import { MEMORY_STORY_MAX_LENGTH, MEMORY_TITLE_MAX_LENGTH } from "@/domain/rules";
 import Link from "next/link";
@@ -32,15 +33,8 @@ interface EditorProps {
   museumId: string;
 }
 
-const subscribe = () => () => {};
-
 export function MemoryEditor(props: EditorProps) {
-  // Wait for browser storage before accepting input so recovery cannot replace new typing.
-  const hydrated = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
+  const hydrated = useDraftHydration();
   return hydrated ? <DraftEditor {...props} /> : <p>{copy.editor.loading}</p>;
 }
 
