@@ -77,21 +77,10 @@ export function StageCarousel({ children, itemCount }: { children: ReactNode; it
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
     }
 
-    function handleWheel(event: WheelEvent) {
-      clearPendingTarget();
-      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-      const state = carouselBoundaryState(shelf.scrollLeft, shelf.clientWidth, shelf.scrollWidth);
-      const canMove = event.deltaY < 0 ? !state.atStart : !state.atEnd;
-      if (!canMove) return;
-      event.preventDefault();
-      shelf.scrollLeft += event.deltaY;
-    }
-
     const resizeObserver = new ResizeObserver(updateBoundary);
     resizeObserver.observe(shelf);
     stageCards().forEach((card) => resizeObserver.observe(card));
     shelf.addEventListener("scroll", handleScroll, { passive: true });
-    shelf.addEventListener("wheel", handleWheel, { passive: false });
     shelf.addEventListener("pointerdown", clearPendingTarget, { passive: true });
     window.addEventListener("resize", updateBoundary);
     updateBoundary();
@@ -99,7 +88,6 @@ export function StageCarousel({ children, itemCount }: { children: ReactNode; it
     return () => {
       resizeObserver.disconnect();
       shelf.removeEventListener("scroll", handleScroll);
-      shelf.removeEventListener("wheel", handleWheel);
       shelf.removeEventListener("pointerdown", clearPendingTarget);
       window.removeEventListener("resize", updateBoundary);
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);

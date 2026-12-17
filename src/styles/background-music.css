@@ -50,4 +50,32 @@
     top: max(0.75rem, env(safe-area-inset-top));
     bottom: auto;
   }
+
+  /* Keep the floating control off the photos and reading actions. */
+  body:has(.gallery-entrance, .exhibition) {
+    .background-music {
+      top: 0.75rem;
+      right: 5vw;
+      bottom: auto;
+    }
+    .background-music-toggle {
+      justify-content: center;
+      width: 44px;
+      padding: 0;
+    }
+    .background-music-toggle span:last-child {
+      display: none;
+    }
+    .site-header .brand {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+    }
+    .account-menu {
+      margin-right: 3.25rem;
+    }
+    .account-menu summary span {
+      max-width: min(12rem, 29vw);
+    }
+  }
 }

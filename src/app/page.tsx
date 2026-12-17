@@ -59,7 +59,7 @@ export default async function LifeGalleryPage({
     page === 1
       ? listStoryPhotosInDatabase(db, scope).map(({ id, key }) => ({
           id,
-          src: imageVariantUrl(imageStorage.resolve(key).publicPath),
+          src: imageVariantUrl(imageStorage.resolve(key).publicPath, "preview"),
         }))
       : [];
   const memories = listMemorySummariesInMuseumInDatabase(db, scope.museumId, false, "", {
@@ -71,47 +71,61 @@ export default async function LifeGalleryPage({
     <>
       <section className="gallery-entrance section-shell">
         <div className="entrance-copy">
-          {getDataset() === "demo" ? <span className="demo-badge">{copy.common.demo}</span> : null}
-          <PageIntro
-            eyebrow={copy.gallery.eyebrow}
-            title={profile.name}
-            description={
-              profile.description || (memoryCount ? copy.gallery.intro : copy.gallery.firstMemory)
-            }
-          />
-          <Link
-            className="button-primary"
-            href={`/workspace?museumId=${encodeURIComponent(scope.museumId)}`}
-          >
-            {copy.gallery.startMemory}
-            <span aria-hidden="true">→</span>
-          </Link>
-          {drafts.length > 0 && (
-            <details className="private-drafts" key={scope.museumId}>
-              <summary>
-                继续写 · 我的私人草稿（{drafts.length}）
-                <span>{drafts[0].title.trim() || "未命名的记忆"}</span>
-              </summary>
-              {drafts.map((draft) => (
-                <a
-                  key={draft.id}
-                  href={`/memories/new?museumId=${encodeURIComponent(scope.museumId)}&draft=${draft.id}`}
-                >
-                  {draft.coverKey && (
-                    <img
-                      src={imageVariantUrl(imageStorage.resolve(draft.coverKey).publicPath)}
-                      alt=""
-                      loading="lazy"
-                      width={56}
-                      height={56}
-                    />
-                  )}
-                  <span>{draft.title.trim() || "未命名的记忆"}</span>
-                  <small>{draft.count} 张照片</small>
-                </a>
-              ))}
-            </details>
+          <div className="entrance-intro">
+            {getDataset() === "demo" ? (
+              <span className="demo-badge">{copy.common.demo}</span>
+            ) : null}
+            <PageIntro
+              eyebrow={copy.gallery.eyebrow}
+              title={profile.name}
+              description={
+                profile.description || (memoryCount ? copy.gallery.intro : copy.gallery.firstMemory)
+              }
+            />
+          </div>
+          {storyPhotos.length > 0 && (
+            <StoryPhoto
+              key={scope.museumId}
+              museumId={scope.museumId}
+              photos={storyPhotos}
+              initialQuestion={randomInt(copy.gallery.storyQuestions.length)}
+            />
           )}
+          <div className="entrance-tools">
+            <Link
+              className="button-primary"
+              href={`/workspace?museumId=${encodeURIComponent(scope.museumId)}`}
+            >
+              {copy.gallery.startMemory}
+              <span aria-hidden="true">→</span>
+            </Link>
+            {drafts.length > 0 && (
+              <details className="private-drafts" key={scope.museumId}>
+                <summary>
+                  继续写 · 我的私人草稿（{drafts.length}）
+                  <span>{drafts[0].title.trim() || "未命名的记忆"}</span>
+                </summary>
+                {drafts.map((draft) => (
+                  <a
+                    key={draft.id}
+                    href={`/memories/new?museumId=${encodeURIComponent(scope.museumId)}&draft=${draft.id}`}
+                  >
+                    {draft.coverKey && (
+                      <img
+                        src={imageVariantUrl(imageStorage.resolve(draft.coverKey).publicPath)}
+                        alt=""
+                        loading="lazy"
+                        width={56}
+                        height={56}
+                      />
+                    )}
+                    <span>{draft.title.trim() || "未命名的记忆"}</span>
+                    <small>{draft.count} 张照片</small>
+                  </a>
+                ))}
+              </details>
+            )}
+          </div>
           {(memoryCount > 0 || stages.length > 0) && (
             <nav className="gallery-guide" aria-label="馆内导览">
               {anniversaries.length > 0 && <a href="#anniversaries">往年今日</a>}
@@ -182,14 +196,6 @@ export default async function LifeGalleryPage({
             ))}
           </div>
         </section>
-      )}
-      {storyPhotos.length > 0 && (
-        <StoryPhoto
-          key={scope.museumId}
-          museumId={scope.museumId}
-          photos={storyPhotos}
-          initialQuestion={randomInt(copy.gallery.storyQuestions.length)}
-        />
       )}
       <section id="recall" className="recall-section section-shell">
         <div>

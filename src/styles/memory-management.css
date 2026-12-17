@@ -2,8 +2,8 @@
   display: grid;
   grid-template-columns: 180px minmax(0, 720px);
   justify-content: center;
-  gap: clamp(2rem, 7vw, 7rem);
-  padding-block: clamp(6rem, 12vw, 11rem);
+  gap: 2rem clamp(2rem, 7vw, 7rem);
+  padding-block: clamp(1.5rem, 4vw, 4rem) clamp(4rem, 8vw, 7rem);
 }
 .story-label {
   display: flex;

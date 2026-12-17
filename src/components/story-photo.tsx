@@ -21,33 +21,25 @@ export function StoryPhoto({
   if (skipped || !choices.length) return null;
   const current = index % choices.length;
   const photo = choices[current];
+  const skipFailedPhoto = () => setFailed((ids) => [...ids, photo.id]);
   const query = new URLSearchParams({ museumId, photos: photo.id, prompt: String(question) });
 
   return (
-    <section className="story-photo section-shell" aria-labelledby="story-photo-title">
+    <div className="story-photo">
       <div className="story-print">
         <img
           key={photo.id}
           src={photo.src}
-          loading="lazy"
+          fetchPriority="high"
           alt="尚未写进记忆的照片"
-          onError={() => setFailed((ids) => [...ids, photo.id])}
+          onError={skipFailedPhoto}
+          ref={(image) => {
+            // The first request can fail before hydration attaches the error handler.
+            if (image?.complete && !image.naturalWidth) skipFailedPhoto();
+          }}
         />
-      </div>
-      <div>
-        <h2 className="eyebrow" id="story-photo-title">
-          {copy.gallery.storyPhotos}
-        </h2>
-        <p className="story-question" aria-live="polite">
-          {copy.gallery.storyQuestions[question]}
-        </p>
-        <div className="story-actions">
-          <a className="button-primary" href={`/memories/new?${query}`}>
-            {copy.gallery.writeStory}
-          </a>
-          <button type="button" className="text-button" onClick={nextQuestion}>
-            {copy.gallery.nextQuestion}
-          </button>
+        <div className="story-caption">
+          <span>{copy.gallery.storyPhotos}</span>
           {choices.length > 1 && (
             <button
               type="button"
@@ -57,14 +49,41 @@ export function StoryPhoto({
                 nextQuestion();
               }}
             >
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M20 4v6h-6M4 20v-6h6M4.5 9A8 8 0 0 1 20 10M19.5 15A8 8 0 0 1 4 14" />
+              </svg>
               {copy.gallery.nextPhoto}
             </button>
           )}
+        </div>
+      </div>
+      <div className="story-prompt">
+        <h2 className="story-question" aria-live="polite" aria-atomic="true">
+          <span key={question}>{copy.gallery.storyQuestions[question]}</span>
+        </h2>
+        <div className="story-actions">
+          <a className="button-primary" href={`/memories/new?${query}`}>
+            {copy.gallery.writeStory}
+            <span aria-hidden="true">→</span>
+          </a>
+          <button type="button" className="text-button" onClick={nextQuestion}>
+            {copy.gallery.nextQuestion}
+          </button>
           <button type="button" className="text-button" onClick={() => setSkipped(true)}>
             {copy.gallery.skipPhoto}
           </button>
         </div>
       </div>
-    </section>
+    </div>
   );
 }

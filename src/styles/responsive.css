@@ -102,7 +102,7 @@
     padding: 3rem 1rem;
   }
   .stage-carousel {
-    --stage-card-width: 280px;
+    --stage-card-width: min(280px, 100%);
     --stage-card-gap: 1rem;
     --stage-shelf-padding: 0.3rem;
   }
@@ -125,26 +125,18 @@
     gap: 3rem;
   }
   .exhibition-opening {
-    min-height: auto;
     grid-template-columns: minmax(0, 1fr);
-    gap: 3rem;
-    padding-block: 4rem 6rem;
-  }
-  .exhibition-title-block {
-    min-width: 0;
-    width: 100%;
+    gap: 1.5rem;
+    padding-block: 2rem;
   }
   .exhibition-title-block h1 {
-    width: 100%;
-    max-width: 100%;
-    white-space: normal;
-    font-size: clamp(2.5rem, 12vw, 4rem);
-    line-height: 1.05;
-    overflow-wrap: anywhere;
-    word-break: break-all;
+    font-size: clamp(2rem, 9vw, 3rem);
   }
   .exhibition-stage {
-    margin-top: 2.5rem;
+    margin-top: 1.25rem;
+  }
+  .exhibition-hero {
+    grid-template-rows: min(41svh, 82vw) auto;
   }
   .photo-viewer-stage {
     padding: max(4.25rem, calc(env(safe-area-inset-top) + 3.5rem))
@@ -282,14 +274,8 @@
 }
 
 @media (hover: none) {
-  .stage-preview-1 {
-    transform: translate(-78%, -82px) rotate(-6deg);
-  }
-  .stage-preview-2 {
-    transform: translate(-50%, -108px) rotate(0);
-  }
-  .stage-preview-3 {
-    transform: translate(-20%, -78px) rotate(6deg);
+  .stage-preview {
+    transform: translateY(1.5rem) var(--spread);
   }
 }
 

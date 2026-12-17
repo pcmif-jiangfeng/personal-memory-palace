@@ -58,6 +58,13 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
       new URL(await hero.evaluate((img) => img.currentSrc)).searchParams.get("variant"),
       "preview",
     );
+    assert.ok(
+      await hero.evaluate((img) => {
+        const box = img.getBoundingClientRect();
+        return getComputedStyle(img).objectFit === "contain" && box.bottom <= innerHeight;
+      }),
+      "The landscape cover should fit in the mobile opening without cropping",
+    );
     await page.locator(".photo-viewer-trigger").first().tap();
     await page.locator(".photo-viewer-image").waitFor();
     assert.equal(
@@ -149,8 +156,10 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
       await page.goto(home, { waitUntil: "load" });
       await entrance.locator("h1").waitFor();
     }
+    const untoldKeys = [];
     for (const id of ["untold-1", "untold-2"]) {
       const storageKey = museumPhotoStorageKey(museumId);
+      untoldKeys.push(storageKey);
       writeFileSync(
         path.join(directory, "images", storageKey),
         await sharp({ create: { width: 64, height: 64, channels: 3, background: "#a98658" } })
@@ -163,9 +172,7 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     }
     const cover = db.prepare("UPDATE museums SET cover_photo_id=? WHERE id=?");
     cover.run("untold-1", museumId);
-    const coverKey = db
-      .prepare("SELECT optimized_storage_key AS key FROM uploaded_photos WHERE id='untold-1'")
-      .get().key;
+    const [coverKey] = untoldKeys;
     await page.reload({ waitUntil: "networkidle" });
     assert.ok((await print.locator("img").getAttribute("src")).includes(coverKey));
     assert.equal(await print.locator("a").count(), 0);
@@ -183,18 +190,41 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     await prompt.scrollIntoViewIfNeeded();
     const write = prompt.getByRole("link", { name: "写下这段记忆" });
     const first = await write.getAttribute("href");
+    const firstPrint = await prompt.locator(".story-print img").elementHandle();
+    const buttonTop = await write.evaluate((el) => el.getBoundingClientRect().top);
+    assert.ok(
+      await write.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return (
+          rect.top >= document.querySelector(".site-header").getBoundingClientRect().bottom &&
+          rect.bottom <= innerHeight
+        );
+      }),
+    );
     const question = prompt.locator(".story-question");
     const original = await question.textContent();
     await prompt.getByText("换个问题").tap();
     const changed = await question.textContent();
     assert.notEqual(changed, original);
+    assert.ok(await firstPrint.evaluate((img) => img.isConnected));
+    assert.ok(
+      Math.abs((await write.evaluate((el) => el.getBoundingClientRect().top)) - buttonTop) < 1,
+    );
     const photoId = (href) => new URL(href, origin).searchParams.get("photos");
     assert.equal(photoId(first), photoId(await write.getAttribute("href")));
     await prompt.getByText("换一张照片").tap();
     assert.notEqual(await question.textContent(), changed);
     assert.notEqual(photoId(await write.getAttribute("href")), photoId(first));
+    const compactCover = await print.locator("img").boundingBox();
     await prompt.getByText("暂时跳过").tap();
     assert.equal(await prompt.count(), 0);
+    assert.ok((await print.locator("img").boundingBox()).width > compactCover.width);
+    const matchesUntold = (url) => untoldKeys.some((key) => url.pathname.endsWith(key));
+    await page.route(matchesUntold, (route) => route.fulfill({ status: 404, body: "" }));
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await prompt.count(), 0, "Missing photos should restore the entrance");
+    assert.ok(await entrance.locator('a[href*="/workspace"]').isVisible());
+    await page.unroute(matchesUntold);
     await page.reload({ waitUntil: "networkidle" });
     await prompt.scrollIntoViewIfNeeded();
     await page.waitForFunction(() => document.querySelector(".story-print img")?.naturalWidth > 0);

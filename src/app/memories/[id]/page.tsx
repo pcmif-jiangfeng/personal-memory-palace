@@ -89,7 +89,7 @@ export default async function MemoryExhibitionPage({
 
   return (
     <article className="exhibition">
-      <header className="exhibition-opening section-shell">
+      <header key={memory.id} className="exhibition-opening section-shell">
         <div className="exhibition-title-block">
           <p className="eyebrow">{copy.exhibition.label}</p>
           <p className="exhibition-stage">{memory.stageTitle ?? copy.common.uncategorized}</p>

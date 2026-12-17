@@ -12,6 +12,7 @@
 .exhibition-pager a {
   display: block;
   min-height: 44px;
+  padding-block: 0.6rem;
   overflow-wrap: anywhere;
   font:
     400 clamp(1.2rem, 2vw, 1.8rem)/1.4 Georgia,
@@ -33,7 +34,14 @@
   grid-column: 2;
   text-align: right;
 }
-.exhibition-pager a:hover {
+.exhibition-pager a[rel] {
+  border-top: 1px solid var(--line);
+}
+.exhibition-pager a[rel]:is(:hover, :focus-visible) {
+  color: var(--accent);
+  border-color: var(--brass);
+}
+.exhibition-pager .pager-return:hover {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 0.25em;
@@ -43,20 +51,29 @@
   outline-offset: 4px;
 }
 .exhibition-opening {
-  min-height: calc(100vh - 72px);
   display: grid;
-  grid-template-columns: 0.78fr 1.22fr;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
   align-items: center;
-  gap: clamp(3rem, 7vw, 8rem);
-  padding-block: clamp(4rem, 8vw, 7rem);
+  gap: clamp(2rem, 6vw, 5rem);
+  padding-block: clamp(3rem, 5vw, 5rem);
+}
+.exhibition-title-block {
+  overflow-wrap: anywhere;
+}
+.exhibition-title-block:only-child {
+  grid-column: 1 / -1;
+  max-width: 46rem;
 }
 .exhibition-title-block h1 {
-  margin: 0.8rem 0 0;
+  margin: 0.75rem 0 1.25rem;
   font:
-    400 clamp(3.2rem, 7vw, 7rem)/0.98 Georgia,
+    400 clamp(2.25rem, 4.4vw, 4.25rem)/1.25 Georgia,
     "Songti SC",
     serif;
-  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.exhibition-title-block .eyebrow {
+  margin: 0;
 }
 .memory-saved-notice:empty {
   display: none;
@@ -70,30 +87,56 @@
   overflow-wrap: anywhere;
 }
 .exhibition-stage {
-  margin: 4rem 0 0;
+  margin: 2rem 0 0;
   color: var(--muted);
   font-size: 0.72rem;
   letter-spacing: 0.16em;
 }
 .exhibition-hero {
+  display: grid;
+  grid-template-rows: min(58svh, 39vw) auto;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
   margin: 0;
-  padding: 0.8rem;
-  background: #fffaf0;
-  box-shadow: 0 2.3rem 6rem rgba(53, 43, 31, 0.2);
 }
 .exhibition-image {
-  width: 100%;
-  max-height: none;
-  aspect-ratio: 4 / 5;
+  width: auto;
+  max-height: 100%;
   margin: 0;
-  object-fit: cover;
-  filter: saturate(0.88);
+  object-fit: contain;
+  padding: clamp(0.6rem, 1vw, 1rem);
+  background: #fffdf7;
+  box-shadow:
+    0 1.3rem 3rem rgba(54, 44, 33, 0.14),
+    0 1px 3px rgba(54, 44, 33, 0.12);
 }
 .exhibition-hero figcaption {
-  padding: 0.7rem 0.2rem 0;
+  padding-top: 1rem;
   color: var(--muted);
-  font-size: 0.56rem;
+  font:
+    0.72rem Georgia,
+    serif;
   letter-spacing: 0.15em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .exhibition-opening {
+    animation: exhibition-arrive 380ms ease-out;
+  }
+  .exhibition-pager a[rel] small {
+    transition: transform 240ms ease;
+  }
+  .exhibition-pager a[rel="prev"]:is(:hover, :focus-visible) small {
+    transform: translateX(-0.35rem);
+  }
+  .exhibition-pager a[rel="next"]:is(:hover, :focus-visible) small {
+    transform: translateX(0.35rem);
+  }
+}
+@keyframes exhibition-arrive {
+  from {
+    opacity: 0.45;
+    transform: translateY(0.65rem);
+  }
 }
 .photo-viewer-trigger {
   display: block;
