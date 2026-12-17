@@ -18,6 +18,7 @@ import {
 import { copy } from "@/i18n/zh-CN";
 import { imageStorage } from "@/storage/local-image-storage";
 import { imageVariantUrl } from "@/components/image-variant-url";
+import { TourPass } from "@/components/tour-pass";
 import { TimeGear } from "@/components/time-gear";
 import { StoryPhoto } from "@/components/story-photo";
 import { listStoryPhotosInDatabase } from "@/data/photo-repository";
@@ -82,6 +83,12 @@ export default async function LifeGalleryPage({
                 profile.description || (memoryCount ? copy.gallery.intro : copy.gallery.firstMemory)
               }
             />
+            {memoryCount > 0 && !profile.coverKey && (
+              <p className="entrance-inventory">
+                <span>{stages.length} 个人生章节</span>
+                <span>{memoryCount} 段记忆</span>
+              </p>
+            )}
           </div>
           {storyPhotos.length > 0 && (
             <StoryPhoto
@@ -126,13 +133,8 @@ export default async function LifeGalleryPage({
               </details>
             )}
           </div>
+          <TourPass museumId={scope.museumId}>漫游大厅</TourPass>
           <nav className="gallery-guide" aria-label="馆内导览">
-            <Link
-              className="hall-entry"
-              href={`/hall?museumId=${encodeURIComponent(scope.museumId)}`}
-            >
-              <span aria-hidden="true">✦</span> 漫游大厅
-            </Link>
             {anniversaries.length > 0 && <a href="#anniversaries">往年今日</a>}
             {memoryCount > 0 && <a href="#recall">时间齿轮</a>}
             {stages.length > 0 && <a href="#stage-shelf">{copy.gallery.stages}</a>}

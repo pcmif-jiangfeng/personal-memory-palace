@@ -153,6 +153,18 @@ try {
   assert.ok(hallHtml.includes("a-private-story"));
   assert.ok(!hallHtml.includes("b-private-story"));
   const chapterUrl = hall + "&chapter=";
+  const unfiled = chapterUrl + "%7Eunfiled";
+  assert.equal((await get(unfiled, cookies[2])).status, 404);
+  db.prepare(
+    "INSERT INTO memories(id,museum_id,title,story,created_at,updated_at) VALUES('loose',?,'Loose','unfiled-story','now','now')",
+  ).run(museumId);
+  assert.equal((await get(unfiled, cookies[1])).status, 404);
+  const looseRoom = await (await get(unfiled, cookies[2])).text();
+  assert.ok(looseRoom.includes("unfiled-story"));
+  assert.ok(!looseRoom.includes("a-private-story"));
+  db.exec("UPDATE memories SET trashed_at='now' WHERE id='loose'");
+  assert.equal((await get(unfiled, cookies[2])).status, 404);
+  db.exec("DELETE FROM memories WHERE id='loose'");
   for (const id of [
     "b-stage",
     "",

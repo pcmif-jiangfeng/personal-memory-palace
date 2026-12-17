@@ -2,6 +2,7 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import { getDatabase } from "@/data/database";
 import { memberGalleryProfile } from "@/data/museum-profile";
 import {
+  hasUnfiledMemories,
   listMemorySummariesInMuseumInDatabase,
   listStagesInMuseumInDatabase,
   readChapterRoom,
@@ -9,7 +10,7 @@ import {
 import { memoryPageScope } from "@/memory-page-scope";
 import { imageStorage } from "@/storage/local-image-storage";
 import { imageVariantUrl } from "@/components/image-variant-url";
-import { atrium, gallery } from "./floor";
+import { atrium, gallery, unfiledId } from "./floor";
 import { Hall } from "./hall";
 import "./hall.css";
 
@@ -36,7 +37,18 @@ export default async function HallPage({
   const db = getDatabase();
   const profile = memberGalleryProfile(db, museumId);
   if (!profile) notFound();
-  const stages = listStagesInMuseumInDatabase(db, museumId);
+  const stages = listStagesInMuseumInDatabase(db, museumId).map(({ id, title, description }) => ({
+    id,
+    title,
+    description,
+  }));
+  if (hasUnfiledMemories(db, museumId)) {
+    stages.push({
+      id: unfiledId,
+      title: "未归类",
+      description: "这里收着还没有放进人生章节的记忆。",
+    });
+  }
   const chapter = stages.find((stage) => stage.id === params.chapter);
   if (params.chapter !== undefined && !chapter?.id) notFound();
   const requested = params.room ?? "1";
@@ -48,7 +60,13 @@ export default async function HallPage({
   )
     notFound();
   const exhibit = chapter
-    ? readChapterRoom(db, museumId, chapter.id, Number(requested), gallery.prints.length)
+    ? readChapterRoom(
+        db,
+        museumId,
+        chapter.id === unfiledId ? null : chapter.id,
+        Number(requested),
+        gallery.prints.length,
+      )
     : undefined;
   const memories = (
     exhibit?.memories ??

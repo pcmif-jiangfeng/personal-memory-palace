@@ -554,18 +554,26 @@ export function listMemoryChoices(database: ReturnType<typeof getDatabase>, muse
     .map((row) => ({ id: readString(row, "id"), title: readString(row, "title") }));
 }
 
+export function hasUnfiledMemories(database: ReturnType<typeof getDatabase>, museumId: string) {
+  return Boolean(
+    database
+      .prepare("SELECT 1 FROM memories WHERE museum_id=? AND stage_id IS NULL AND trashed_at IS NULL LIMIT 1")
+      .get(museumId),
+  );
+}
+
 // The album needs the whole timeline, but only the current room needs stories and covers.
 export function readChapterRoom(
   database: ReturnType<typeof getDatabase>,
   museumId: string,
-  chapterId: string,
+  chapterId: string | null,
   requested: number,
   capacity: number,
 ) {
   const entries = database
     .prepare(
       `SELECT id, title, event_date FROM memories
-       WHERE museum_id=? AND stage_id=? AND trashed_at IS NULL
+       WHERE museum_id=? AND stage_id IS ? AND trashed_at IS NULL
        ORDER BY event_date ASC NULLS LAST, created_at ASC, id ASC`,
     )
     .all(museumId, chapterId)
@@ -581,7 +589,7 @@ export function readChapterRoom(
     ? database
         .prepare(
           `${summarySql}
-           WHERE memories.museum_id=? AND memories.stage_id=? AND memories.trashed_at IS NULL
+           WHERE memories.museum_id=? AND memories.stage_id IS ? AND memories.trashed_at IS NULL
              AND memories.id IN (${visible.map(() => "?").join(",")})
            GROUP BY memories.id`,
         )

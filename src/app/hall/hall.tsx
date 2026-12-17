@@ -3,10 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { recallMemory } from "@/client/memory-api";
-import { collectionUrl, exhibitionUrl } from "@/domain/gallery-links";
-import { atrium, gallery, roomFloor, type Point, type Exhibit } from "./floor";
+import { collectionUrl, exhibitionUrl, hallUrl } from "@/domain/gallery-links";
+import { atrium, gallery, roomFloor, unfiledId, type Point, type Exhibit } from "./floor";
 import { savePosition, walk } from "./walk";
-import { Album, Chapters, visitKey, chapterUrl, type Chapter, type Stage } from "./directory";
+import { Album, Chapters, visitKey, type Chapter, type Stage } from "./directory";
 
 type Memory = { id: string; title: string; story: string; photo?: string | null };
 type HallProps = {
@@ -148,9 +148,11 @@ function Contents({
       ) : (
         <>
           <p>
-            {chapter
-              ? "这幅小画替你留了一个位置。把记忆放进这个章节，就能在这里看到它。"
-              : "这幅小画替你留了一个位置。写下新的记忆，它就会出现在展墙上。"}
+            {chapter?.id === unfiledId
+              ? "还没有选定章节的记忆，会陈列在这里。"
+              : chapter
+                ? "这幅小画替你留了一个位置。把记忆放进这个章节，就能在这里看到它。"
+                : "这幅小画替你留了一个位置。写下新的记忆，它就会出现在展墙上。"}
           </p>
           {workspace}
         </>
@@ -175,7 +177,7 @@ export function Hall(props: HallProps) {
         y: target.y,
         direction,
       });
-      startTransition(() => router.push(chapterUrl(museumId, chapter.id, to)));
+      startTransition(() => router.push(hallUrl(museumId, chapter.id, to)));
     },
     [chapter, key, museumId, router],
   );

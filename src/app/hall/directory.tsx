@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { gallery } from "./floor";
+import { collectionUrl, hallUrl } from "@/domain/gallery-links";
+import { gallery, unfiledId } from "./floor";
 
 export type Stage = { id: string; title: string };
 export type Chapter = Stage & {
@@ -8,12 +9,6 @@ export type Chapter = Stage & {
   rooms: number;
   entries: { title: string; date: string | null }[];
 };
-
-export function chapterUrl(museumId: string, id: string, room: number) {
-  const query = new URLSearchParams({ museumId, chapter: id });
-  if (room > 1) query.set("room", String(room));
-  return "/hall?" + query;
-}
 
 export function visitKey(userId: string, museumId: string, id?: string) {
   return "hall:" + JSON.stringify([userId, museumId, id]);
@@ -125,7 +120,7 @@ export function Chapters({
                 {content}
               </div>
             ) : (
-              <a className="hall-row" key={stage.id} href={chapterUrl(museumId, stage.id, room)}>
+              <a className="hall-row" key={stage.id} href={hallUrl(museumId, stage.id, room)}>
                 {content}
               </a>
             );
@@ -183,14 +178,23 @@ export function Album({
       ) : (
         <p>展厅已经准备好了，等你放进第一段记忆。</p>
       )}
-      <a
-        className="hall-action"
-        href={
-          "/stages/" + encodeURIComponent(chapter.id) + "?museumId=" + encodeURIComponent(museumId)
-        }
-      >
-        查看完整章节 →
-      </a>
+      {chapter.id === unfiledId ? (
+        <a className="hall-action" href={collectionUrl(museumId, 1)}>
+          浏览全部馆藏 →
+        </a>
+      ) : (
+        <a
+          className="hall-action"
+          href={
+            "/stages/" +
+            encodeURIComponent(chapter.id) +
+            "?museumId=" +
+            encodeURIComponent(museumId)
+          }
+        >
+          查看完整章节 →
+        </a>
+      )}
     </>
   );
 }

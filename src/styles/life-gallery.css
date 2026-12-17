@@ -4,7 +4,7 @@
   grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
   align-items: center;
   gap: clamp(2rem, 6vw, 5rem);
-  padding-block: clamp(3rem, 7vw, 6rem);
+  padding-block: clamp(2.5rem, 5vw, 5rem);
 }
 .entrance-copy:only-child {
   grid-column: 1 / -1;
@@ -57,13 +57,73 @@
   color: var(--accent);
   font-size: 0.9rem;
 }
-.gallery-guide .hall-entry {
-  color: var(--ink);
-  font-weight: 600;
-}
-.hall-entry span {
-  margin-right: 0.2rem;
+.entrance-inventory {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
   color: var(--accent);
+  font-size: 0.84rem;
+  margin: 0.5rem 0 1rem;
+  letter-spacing: 0.05em;
+}
+.entrance-inventory span + span {
+  border-left: 1px solid var(--brass);
+  padding-left: 0.75rem;
+}
+.tour-pass {
+  grid-area: pass;
+  display: grid;
+  grid-template-columns: 36% 1fr 16%;
+  align-items: center;
+  width: min(100%, 20rem);
+  margin-top: 1.4rem;
+  padding: 5px;
+  color: #fff4d8;
+  background: #163d39;
+  outline: 1px solid #ba995f;
+  outline-offset: -5px;
+  box-shadow: 0 5px 14px #3826131c;
+  font:
+    1.23rem/1.5 Georgia,
+    "Songti SC",
+    serif;
+  letter-spacing: 0.09em;
+  text-align: center;
+}
+.tour-pass i {
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  height: 4.9rem;
+  background: url("/hall/atrium.png") 50% 5% / 350px auto;
+  image-rendering: pixelated;
+}
+.tour-pass i::after {
+  content: "";
+  width: 32px;
+  height: 40px;
+  margin-bottom: 3px;
+  background: url("/hall/walker.png") 0 0 / 400% 400%;
+  image-rendering: pixelated;
+}
+.tour-pass small {
+  display: block;
+  color: #e8c787;
+  font-size: 0.64rem;
+  letter-spacing: 0.21em;
+}
+.tour-pass > span:last-child {
+  border-left: 1px dashed #dec68e99;
+  color: #ffe1a9;
+  line-height: 2.5;
+}
+.tour-pass:hover {
+  background: #24564d;
+}
+.tour-pass:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 .gallery-guide a:hover,
 .private-drafts a:hover {
@@ -79,6 +139,8 @@
   margin: 0;
   padding: clamp(0.65rem, 1.35vw, 1.15rem);
   background: #fffdf7;
+  outline: 1px solid #b999615c;
+  outline-offset: -6px;
   box-shadow:
     0 1.3rem 3rem rgba(54, 44, 33, 0.14),
     0 1px 3px rgba(54, 44, 33, 0.12);
@@ -344,6 +406,7 @@
     "intro print"
     "prompt print"
     "tools print"
+    "pass print"
     "guide cover";
   grid-template-rows: auto min-content auto auto;
   row-gap: 0;
@@ -388,6 +451,7 @@
 }
 .gallery-entrance:has(.story-photo) .entrance-print {
   grid-area: cover;
+  outline: none;
   display: flex;
   gap: 1rem;
   background: transparent;
@@ -492,13 +556,13 @@
     animation: question-arrive 260ms ease-out;
   }
   .story-caption svg,
-  .entrance-copy a span[aria-hidden] {
+  .entrance-copy .button-primary span[aria-hidden] {
     transition: transform 300ms ease;
   }
   .story-caption button:is(:hover, :focus-visible) svg {
     transform: rotate(70deg);
   }
-  .entrance-copy a:is(:hover, :focus-visible) span[aria-hidden] {
+  .entrance-copy .button-primary:is(:hover, :focus-visible) span[aria-hidden] {
     transform: translateX(4px);
   }
 }
@@ -525,7 +589,7 @@
 }
 @media (max-width: 760px) {
   .gallery-entrance:has(.story-photo) {
-    grid-template-areas: "intro" "print" "prompt" "tools" "guide" "cover";
+    grid-template-areas: "intro" "print" "prompt" "tools" "pass" "guide" "cover";
     grid-template-rows: auto;
     padding-block: 1.25rem;
   }

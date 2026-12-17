@@ -11,3 +11,10 @@ export function exhibitionUrl(museumId: string, memoryId: string, year?: string)
   if (year) query.set("year", year);
   return `/memories/${encodeURIComponent(memoryId)}?${query}`;
 }
+
+export function hallUrl(museumId: string, chapter?: string, room = 1) {
+  const query = new URLSearchParams({ museumId });
+  if (chapter) query.set("chapter", chapter);
+  if (room > 1) query.set("room", String(room));
+  return "/hall?" + query;
+}

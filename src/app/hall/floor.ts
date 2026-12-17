@@ -1,3 +1,6 @@
+// Virtual room for memories without a chapter. Real stages use UUIDs.
+export const unfiledId = "~unfiled";
+
 export type Point = { x: number; y: number };
 export type Rect = [left: number, top: number, right: number, bottom: number];
 

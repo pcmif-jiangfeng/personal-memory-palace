@@ -121,6 +121,15 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
       false,
     );
+    await page.goto(origin + "/stages/a-stage?museumId=" + museumId, { waitUntil: "networkidle" });
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+      false,
+    );
+    assert.equal(
+      await page.getByRole("link", { name: "漫游本章" }).getAttribute("href"),
+      "/hall?museumId=" + museumId + "&chapter=a-stage",
+    );
     const home = origin + "/?museumId=" + museumId;
     const prompt = page.locator(".story-photo");
     await page.goto(home, { waitUntil: "networkidle" });

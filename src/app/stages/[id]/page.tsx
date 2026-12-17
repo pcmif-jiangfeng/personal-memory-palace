@@ -1,6 +1,7 @@
 import { unstable_rethrow, notFound } from "next/navigation";
 import { MemoryCard } from "@/components/memory-card";
 import { PageIntro } from "@/components/page-intro";
+import { TourPass } from "@/components/tour-pass";
 import { StageDeleteAction } from "@/components/stage-delete-action";
 import { listMemorySummariesInMuseumInDatabase } from "@/data/memory-repository";
 import { copy } from "@/i18n/zh-CN";
@@ -46,6 +47,9 @@ export default async function StageViewPage({
             description={stage.description}
           />
           <p className="stage-view-count">{copy.stage.memoryCount(memories.length)}</p>
+          <TourPass museumId={scope.museumId} chapter={stage.id}>
+            漫游本章
+          </TourPass>
           {owner ? (
             <div className="stage-view-actions">
               <StageDeleteAction

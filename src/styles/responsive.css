@@ -121,8 +121,12 @@
     inset-inline: 1rem;
   }
   .stage-view-header {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 3rem;
+  }
+  .stage-view-art::after {
+    right: -0.6rem;
+    bottom: -0.6rem;
   }
   .exhibition-opening {
     grid-template-columns: minmax(0, 1fr);
