@@ -76,6 +76,9 @@ function fixture(t: TestContext) {
   for (const [index, museum] of museums.entries()) {
     const key = museumPhotoStorageKey(museum.id);
     db.prepare(
+      "INSERT INTO memory_drafts(id,museum_id,user_id,content,updated_at) VALUES(?,?,?,'{}','now')",
+    ).run(`draft-${index}`, museum.id, index === 0 ? user.id : otherUser.id);
+    db.prepare(
       "INSERT INTO stages (id,museum_id,title,created_at,updated_at) VALUES (?,?,?,'now','now')",
     ).run(`stage-${index}`, museum.id, `stage-${index}`);
     db.prepare(

@@ -197,11 +197,37 @@ export async function parseStageInput(request: Request, requireVersion = false) 
   };
 }
 
-export async function parseCreateMemory(request: Request) {
+function draftReference(input: JsonObject) {
+  if (input.draftId === undefined && input.draftVersion === undefined) return undefined;
+  const id = stringValue(input, "draftId", { required: true, maxLength: MAX_IDENTIFIER_LENGTH })!;
+  const version = input.draftVersion;
+  if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 1)
+    throw new ApiError("INVALID_DRAFT_VERSION", 400);
+  return { id, version };
+}
+
+export async function parseDraftDelete(request: Request) {
+  const ref = draftReference(await readJsonObject(request));
+  if (!ref) throw new ApiError("INVALID_DRAFT", 400);
+  return ref;
+}
+
+export async function parseCreateMemory(request: Request, draft = false) {
   const input = await readJsonObject(request);
   return {
-    title: stringValue(input, "title", { required: true, maxLength: MEMORY_TITLE_MAX_LENGTH })!,
-    story: stringValue(input, "story", { required: true, maxLength: MEMORY_STORY_MAX_LENGTH })!,
+    draftRef: draftReference(input),
+    title:
+      stringValue(input, "title", {
+        required: !draft,
+        trim: !draft,
+        maxLength: MEMORY_TITLE_MAX_LENGTH,
+      }) ?? "",
+    story:
+      stringValue(input, "story", {
+        required: !draft,
+        trim: !draft,
+        maxLength: MEMORY_STORY_MAX_LENGTH,
+      }) ?? "",
     photoIds: stringArray(input, "photoIds", { required: true, min: 1, max: MAX_MEMORY_PHOTOS }),
     coverPhotoId: stringValue(input, "coverPhotoId", {
       required: true,

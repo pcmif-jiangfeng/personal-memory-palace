@@ -4,6 +4,7 @@ import { initializeDatabase } from "../src/data/database.ts";
 import { createUserInDatabase } from "../src/data/user-repository.ts";
 import { createMuseumInDatabase } from "../src/data/museum-repository.ts";
 import { createMemoryInDatabase } from "../src/data/memory-write-repository.ts";
+import { deleteDraft, listDrafts, readDraft, saveDraft } from "../src/data/memory-drafts.ts";
 
 function fixture() {
   const db = initializeDatabase(":memory:", false);
@@ -44,6 +45,88 @@ const input = {
   photoIds: ["own-photo"],
   coverPhotoId: "own-photo",
 };
+
+test("a private draft belongs to its author even in a shared museum", () => {
+  const { db, users, museums } = fixture();
+  try {
+    const member = { userId: users[1].id, museumId: museums[0].id };
+    const owner = { ...member, userId: users[0].id };
+    const draft = saveDraft(db, member, { ...input, title: "" });
+    assert.equal(listDrafts(db, member).length, 1);
+    assert.deepEqual(listDrafts(db, owner), []);
+    assert.equal(readDraft(db, owner, draft.id), null);
+    assert.throws(() => deleteDraft(db, owner, draft), /DRAFT_CONFLICT/);
+    assert.throws(() => saveDraft(db, owner, input, draft), /DRAFT_CONFLICT/);
+    assert.throws(
+      () => createMemoryInDatabase(db, { ...input, draftRef: draft }, owner),
+      /DRAFT_CONFLICT/,
+    );
+    assert.throws(
+      () =>
+        saveDraft(db, member, { ...input, photoIds: ["other-photo"], coverPhotoId: "other-photo" }),
+      /INVALID_PHOTOS/,
+    );
+    assert.equal(readDraft(db, member, draft.id)?.content.story, input.story);
+    db.prepare("DELETE FROM museum_memberships WHERE user_id=?").run(member.userId);
+    assert.throws(() => readDraft(db, member, draft.id), /MUSEUM_NOT_FOUND/);
+    assert.throws(() => saveDraft(db, member, input, draft), /MUSEUM_NOT_FOUND/);
+  } finally {
+    db.close();
+  }
+});
+
+test("the draft limit allows updating and deleting without evicting older text", () => {
+  const { db, users, museums } = fixture();
+  try {
+    const scope = { userId: users[0].id, museumId: museums[0].id };
+    const first = saveDraft(db, scope, input);
+    for (let i = 1; i < 20; i++) saveDraft(db, scope, input);
+    assert.throws(() => saveDraft(db, scope, input), /DRAFT_LIMIT/);
+    const updated = saveDraft(db, scope, input, first);
+    deleteDraft(db, scope, updated);
+    saveDraft(db, scope, input);
+    assert.equal(listDrafts(db, scope).length, 20);
+  } finally {
+    db.close();
+  }
+});
+
+test("only the current draft version can be deleted or converted into a memory once", () => {
+  const { db, users, museums } = fixture();
+  try {
+    const scope = { userId: users[0].id, museumId: museums[0].id };
+    const draft = saveDraft(db, scope, { ...input, story: "" });
+    const latest = saveDraft(db, scope, input, draft);
+    assert.throws(() => saveDraft(db, scope, input, draft), /DRAFT_CONFLICT/);
+    assert.throws(() => deleteDraft(db, scope, draft), /DRAFT_CONFLICT/);
+    assert.throws(
+      () => createMemoryInDatabase(db, { ...input, draftRef: draft }, scope),
+      /DRAFT_CONFLICT/,
+    );
+    assert.throws(
+      () =>
+        createMemoryInDatabase(db, { ...input, stageId: "other-stage", draftRef: latest }, scope),
+      /INVALID_STAGE/,
+    );
+    assert.equal(readDraft(db, scope, draft.id)?.version, 2);
+    assert.equal(
+      db.prepare("SELECT used_at FROM uploaded_photos WHERE id='own-photo'").get()?.used_at,
+      null,
+    );
+    createMemoryInDatabase(db, { ...input, draftRef: latest }, scope);
+    assert.equal(readDraft(db, scope, draft.id), null);
+    assert.throws(
+      () => createMemoryInDatabase(db, { ...input, draftRef: latest }, scope),
+      /DRAFT_CONFLICT/,
+    );
+    assert.equal(
+      db.prepare("SELECT count(*) n FROM memories WHERE museum_id=?").get(scope.museumId)?.n,
+      1,
+    );
+  } finally {
+    db.close();
+  }
+});
 
 test("scoped creation permits Collaborator and persists Museum on Memory and exhibits", () => {
   const { db, users, museums } = fixture();

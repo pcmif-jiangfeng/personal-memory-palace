@@ -5,6 +5,7 @@ import { StageCard } from "@/components/stage-card";
 import { StageCarousel } from "@/components/stage-carousel";
 import Link from "next/link";
 import { getDatabase, getDataset } from "@/data/database";
+import { listDrafts } from "@/data/memory-drafts";
 import {
   galleryOverview,
   galleryPageSize,
@@ -42,6 +43,7 @@ export default async function LifeGalleryPage({
       ? requested
       : 1;
   const { stages, featured } = galleryOverview(getDatabase(), scope.museumId);
+  const drafts = page === 1 ? listDrafts(getDatabase(), scope) : [];
   const storyPhotos =
     page === 1
       ? listStoryPhotosInDatabase(getDatabase(), scope.museumId).map(({ id, key }) => ({
@@ -71,6 +73,20 @@ export default async function LifeGalleryPage({
           >
             {copy.gallery.startMemory}
           </Link>
+          {drafts.length > 0 && (
+            <details className="private-drafts">
+              <summary>继续写 · 我的私人草稿（{drafts.length}）</summary>
+              {drafts.map((draft) => (
+                <a
+                  key={draft.id}
+                  href={`/memories/new?museumId=${encodeURIComponent(scope.museumId)}&draft=${draft.id}`}
+                >
+                  <span>{draft.title.trim() || "未命名的记忆"}</span>
+                  <small>{draft.count} 张照片</small>
+                </a>
+              ))}
+            </details>
+          )}
           <div className="archive-mark">
             <span>EST.</span>
             <strong>V1</strong>

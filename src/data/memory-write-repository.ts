@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import {deleteDraft, type DraftRef} from "./memory-drafts.ts";
 import { writeAuditLogInDatabase } from "./audit-log.ts";
 import { getDatabase } from "./database.ts";
 import { findMemoryByIdInDatabase } from "./memory-repository.ts";
@@ -16,6 +17,7 @@ import {
 } from "../domain/rules.ts";
 
 export interface CreateMemoryInput {
+  draftRef?: DraftRef;
   title: string;
   story: string;
   photoIds: string[];
@@ -162,6 +164,7 @@ export function createMemoryInDatabase(
       )
       .run(now, ...photoIds);
     if (scope) {
+      if(input.draftRef) deleteDraft(database,scope,input.draftRef);
       writeAuditLogInDatabase(database, {
         actorUserId: scope.userId,
         museumId: scope.museumId,

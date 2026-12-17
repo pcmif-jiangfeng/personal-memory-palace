@@ -12,8 +12,11 @@ export async function prepareUpdate(source: string, config: string, backups: str
   const db = new DatabaseSync(dbPath, { readOnly: true });
   try {
     const versions = db.prepare("SELECT version FROM schema_migrations ORDER BY version").all();
-    if (![36, 37, 38].includes(versions.length) || versions.some((row, i) => row.version !== i + 1))
-      throw new Error("Expected collaboration schema 36, 37 or 38. Check migration history.");
+    if (
+      ![36, 37, 38, 39].includes(versions.length) ||
+      versions.some((row, i) => row.version !== i + 1)
+    )
+      throw new Error("Expected collaboration schema 36, 37, 38 or 39. Check migration history.");
     for (const table of ["pending_uploads", "photo_deletion_jobs"]) {
       if (db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get())
         throw new Error(`Unfinished file operations: ${table}`);
@@ -46,6 +49,9 @@ export async function prepareUpdate(source: string, config: string, backups: str
     if (
       candidate.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok" ||
       candidate.prepare("PRAGMA foreign_key_check").get() ||
+      !candidate
+        .prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_drafts'")
+        .get() ||
       !candidate
         .prepare("SELECT 1 FROM sqlite_schema WHERE type='index' AND name='photo_catalog_page'")
         .get()

@@ -30,6 +30,28 @@
   right: auto;
   left: clamp(0rem, 3vw, 2.5rem);
 }
+.private-drafts {
+  margin-top: 1rem;
+  max-width: 26rem;
+}
+.private-drafts summary {
+  color: var(--accent);
+  cursor: pointer;
+  padding-block: 0.7rem;
+}
+.private-drafts a {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-block: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.private-drafts small {
+  color: var(--muted);
+  white-space: nowrap;
+}
 .archive-mark {
   width: fit-content;
   display: grid;

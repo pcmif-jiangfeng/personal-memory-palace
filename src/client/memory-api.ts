@@ -94,12 +94,18 @@ function performMemoryAction(
   );
 }
 
-export function createMemory(input: CreateMemoryInput): Promise<{ id: string }> {
+export function createMemory(
+  input: CreateMemoryInput & { draftId?: string; draftVersion?: number },
+  authorId?: string,
+): Promise<{ id: string }> {
   return requestJson(
     memoryMuseumUrl("/api/memories"),
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(authorId ? { "X-Expected-Author": authorId } : {}),
+      },
       body: JSON.stringify(input),
     },
     decodeCreatedMemory,

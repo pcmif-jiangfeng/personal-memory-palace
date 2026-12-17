@@ -139,6 +139,34 @@ try {
     return response.json();
   }
   await call(scoped("/api/memories/own"), undefined, undefined, 401);
+  const draftsUrl = scoped("/api/memory-drafts");
+  const privateText = {
+    photoIds: ["photo-a"],
+    coverPhotoId: "photo-a",
+    story: "Only for the writer",
+  };
+  await call(draftsUrl, undefined, privateText, 401);
+  const switched = await fetch(base + draftsUrl, {
+    method: "POST",
+    headers: {
+      origin: base,
+      cookie: `memory_palace_user=${sessions[0]}`,
+      "X-Expected-Author": users[1].id,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(privateText),
+  });
+  assert.equal(switched.status, 409);
+  assert.equal((await switched.json()).error, "ACCOUNT_CHANGED");
+  await call(draftsUrl, sessions[1], privateText, 403, "https://attacker.example");
+  await call(draftsUrl, sessions[1], { ...privateText, stageId: "stage-b" }, 400);
+  await call(draftsUrl, sessions[1], { ...privateText, relatedMemoryIds: ["foreign"] }, 400);
+  const privateRef = await call(draftsUrl, sessions[1], privateText);
+  const privateDelete = { draftId: privateRef.id, draftVersion: privateRef.version };
+  await call(draftsUrl, sessions[0], privateDelete, 409, base, "DELETE");
+  await call(draftsUrl, sessions[1], privateDelete, 403, "https://attacker.example", "DELETE");
+  await call(draftsUrl, sessions[1], privateDelete, 200, base, "DELETE");
+  await call(draftsUrl, sessions[1], privateDelete, 409, base, "DELETE");
   await call(scoped("/api/memories/own"), sessions[2], undefined, 404);
   await call(scoped("/api/memories/foreign"), sessions[1], undefined, 404);
   await call(
@@ -617,6 +645,34 @@ try {
       "Created from a scoped photo",
     );
     assert.equal(await page.locator(".memory-options").evaluate((el) => el.open), false);
+    await page.locator(".memory-form input[name=title]").fill("");
+    await page.getByRole("button", { name: "保存私人草稿" }).click();
+    await page.waitForURL(/draft=/, { timeout: 8000 });
+    const privateUrl = page.url();
+    const ownerDraft = await fetch(privateUrl, {
+      headers: { cookie: `memory_palace_user=${sessions[0]}` },
+    });
+    assert.ok(!(await ownerDraft.text()).includes("Created from a scoped photo"));
+    await page.goto(`${base}/?museumId=${museumA}`, { waitUntil: "networkidle" });
+    await page.locator(".private-drafts summary").click();
+    await page.locator(".private-drafts a").first().click();
+    await page.locator(".memory-form").waitFor();
+    assert.equal(
+      await page.locator(".memory-form textarea").inputValue(),
+      "Created from a scoped photo",
+    );
+    await page.locator(".memory-form input[name=title]").fill("Browser photo Memory");
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 10000 }),
+      page.getByRole("button", { name: "更新私人草稿" }).click(),
+    ]);
+    const otherTab = await context.newPage();
+    await otherTab.goto(privateUrl, { waitUntil: "networkidle" });
+    assert.equal(
+      await otherTab.locator(".memory-form input[name=title]").inputValue(),
+      "Browser photo Memory",
+    );
+    await otherTab.close();
     await page.locator(".memory-options summary").click();
     await page.locator(".memory-form select[name=stageId]").waitFor();
     const browserMemorySave = page.waitForResponse(
@@ -633,6 +689,10 @@ try {
       false,
     );
     await page.getByRole("heading", { name: "Browser photo Memory", exact: true }).waitFor();
+    assert.equal(
+      db.prepare("SELECT COUNT(*) n FROM memory_drafts WHERE museum_id=?").get(museumA).n,
+      0,
+    );
     assert.equal(
       await page.locator(".memory-attribution").innerText(),
       "由 collaborator 创建 · 最后由 collaborator 编辑",

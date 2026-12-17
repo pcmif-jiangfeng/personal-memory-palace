@@ -8,7 +8,9 @@
 
 ## 已有网站更新
 
-适用 Ubuntu、Docker、SQLite 单实例。只处理已完成多人协作迁移、迁移记录连续至 36、37 或 38 的站点。更早版本先按[协作迁移说明](COLLABORATION_OPERATIONS.md)在副本上核实归属、权限和额度。旧单馆长数据另见[归属迁移](PRODUCTION_OWNER_MIGRATION_RUNBOOK.md)。
+版本 39 新增私人草稿表和索引，已保存的草稿正文随 SQLite 一起备份。请按私人数据保护备份和恢复副本。升级后用两个隔离的浏览器会话验收，确认作者可以从首页继续写、其他成员无法查看草稿，正式保存记忆后对应草稿从列表消失。
+
+适用 Ubuntu、Docker、SQLite 单实例。只处理已完成多人协作迁移、迁移记录连续至 36、37、38 或 39 的站点。更早版本先按[协作迁移说明](COLLABORATION_OPERATIONS.md)在副本上核实归属、权限和额度。旧单馆长数据另见[归属迁移](PRODUCTION_OWNER_MIGRATION_RUNBOOK.md)。
 
 1. 使用托管终端或 tmux。进入已审查的发布代码目录，确认 `git status --short` 和 `git rev-parse HEAD`。脚本构建当前目录，不拉取代码。检查 `df -h`，预留镜像、完整备份和恢复副本的空间。
 2. 核对旧容器名 `personal-memory-palace`、默认启动命令、bridge 网络、unless-stopped、单个 IPv4 端口映射至 3000。仅支持下表两个可写 bind 挂载。自定义启动参数、资源限制、额外环境变量等不会自动继承，必须先核对现有部署。配置以服务器 app.env 为准。

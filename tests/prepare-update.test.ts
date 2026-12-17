@@ -28,7 +28,9 @@ function fixture(t: test.TestContext) {
   writeFileSync(config, "TEST_ONLY=1");
   const file = path.join(source, "palace.sqlite");
   const db = initializeDatabase(file, false);
-  db.exec("DROP INDEX photo_catalog_page; DELETE FROM schema_migrations WHERE version=38");
+  db.exec(
+    "DROP TABLE memory_drafts; DROP INDEX photo_catalog_page; DELETE FROM schema_migrations WHERE version>=38",
+  );
   db.prepare(
     "INSERT INTO uploaded_photos(id,original_name,mime_type,optimized_storage_key,width,height,created_at) VALUES('p','photo','image/webp',?,1,1,'now')",
   ).run(key);
@@ -51,7 +53,7 @@ test("upgrade a verified copy only, preserving the old database, uploads and pri
   );
   const copy = new DatabaseSync(path.join(candidate, "palace.sqlite"), { readOnly: true });
   try {
-    assert.equal(copy.prepare("SELECT max(version) v FROM schema_migrations").get()?.v, 38);
+    assert.equal(copy.prepare("SELECT max(version) v FROM schema_migrations").get()?.v, 39);
   } finally {
     copy.close();
   }
@@ -87,12 +89,32 @@ for (const version of [36, 37]) {
           .get()?.n,
         2,
       );
-      assert.equal(copy.prepare("SELECT MAX(version) v FROM schema_migrations").get()?.v, 38);
+      assert.equal(copy.prepare("SELECT MAX(version) v FROM schema_migrations").get()?.v, 39);
     } finally {
       copy.close();
     }
   });
 }
+
+test("a schema 38 server upgrades private drafts on the candidate alone", async (t) => {
+  const f = fixture(t);
+  writeFileSync(f.image, "photo");
+  const db = new DatabaseSync(f.file);
+  db.exec(`CREATE INDEX photo_catalog_page ON uploaded_photos(museum_id, created_at DESC, id DESC) WHERE trashed_at IS NULL;
+    INSERT INTO schema_migrations VALUES(38,'now')`);
+  db.close();
+  const before = readFileSync(f.file);
+  await f.run();
+  assert.deepEqual(readFileSync(f.file), before);
+  const copy = new DatabaseSync(path.join(f.work, "candidate", "palace.sqlite"), {
+    readOnly: true,
+  });
+  try {
+    assert.equal(copy.prepare("SELECT count(*) n FROM memory_drafts").get()?.n, 0);
+  } finally {
+    copy.close();
+  }
+});
 
 test("an incomplete backup cannot be promoted", async (t) => {
   const f = fixture(t);

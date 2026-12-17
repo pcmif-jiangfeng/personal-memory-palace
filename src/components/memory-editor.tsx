@@ -6,6 +6,8 @@ import { MEMORY_STORY_MAX_LENGTH, MEMORY_TITLE_MAX_LENGTH } from "@/domain/rules
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createMemory } from "@/client/memory-api";
+import { ClientApiError, requestJson } from "@/client/http-client";
+import type { readDraft } from "@/data/memory-drafts";
 import { memoryMuseumUrl } from "@/client/memory-museum-url";
 import type { MemorySummary, Stage } from "@/domain/models";
 import { copy } from "@/i18n/zh-CN";
@@ -18,6 +20,8 @@ interface EditorPhoto {
 }
 
 interface EditorProps {
+  authorId: string;
+  saved: ReturnType<typeof readDraft>;
   storyHint?: string;
   draftKey: string;
   photos: EditorPhoto[];
@@ -38,8 +42,19 @@ export function MemoryEditor(props: EditorProps) {
   return hydrated ? <DraftEditor {...props} /> : <p>{copy.editor.loading}</p>;
 }
 
-function DraftEditor({ draftKey, photos, stages, memories, museumId, storyHint }: EditorProps) {
+function DraftEditor({
+  authorId,
+  draftKey,
+  photos,
+  stages,
+  memories,
+  museumId,
+  storyHint,
+  saved,
+}: EditorProps) {
   const router = useRouter();
+  const ref = saved ? { draftId: saved.id, draftVersion: saved.version } : {};
+  const missingPhotos = !!saved && photos.length !== saved.content.photoIds.length;
   const empty: MemoryDraft = {
     title: "",
     story: "",
@@ -50,28 +65,29 @@ function DraftEditor({ draftKey, photos, stages, memories, museumId, storyHint }
   const [initial] = useState(() => {
     try {
       const raw = sessionStorage.getItem(draftKey);
-      if (!raw) return { draft: empty, notice: "" };
-      const saved = parseDraft(raw);
-      if (!saved || !photos.some((p) => p.id === saved.coverPhotoId))
-        return { draft: empty, notice: "" };
-      return {
-        draft: {
-          title: saved.title,
-          story: saved.story,
-          coverPhotoId: saved.coverPhotoId,
-          stageId: stages.some((s) => s.id === saved.stageId) ? saved.stageId : null,
-          relatedMemoryIds: saved.relatedMemoryIds.filter((id) =>
-            memories.some((m) => m.id === id),
-          ),
-        },
-        notice: copy.editor.recoveredDraft,
-      };
+      return raw ? parseDraft(raw) : null;
     } catch {
-      return { draft: empty, notice: copy.editor.draftFailed };
+      return null;
     }
   });
-  const [draft, setDraft] = useState<MemoryDraft>(initial.draft);
-  const [notice, setNotice] = useState<string>(initial.notice);
+  const [draft, setDraft] = useState<MemoryDraft>(() => {
+    const source = initial ?? saved?.content;
+    if (!source) return empty;
+    return {
+      title: source.title,
+      story: source.story,
+      coverPhotoId: photos.some((p) => p.id === source.coverPhotoId)
+        ? source.coverPhotoId
+        : empty.coverPhotoId,
+      stageId: stages.some((s) => s.id === source.stageId) ? (source.stageId ?? null) : null,
+      relatedMemoryIds: (source.relatedMemoryIds ?? []).filter((id) =>
+        memories.some((m) => m.id === id),
+      ),
+    };
+  });
+  const [notice, setNotice] = useState<string>(
+    initial ? copy.editor.recoveredDraft : saved ? "私人草稿已保存在账号中，仅自己可见。" : "",
+  );
   const { coverPhotoId, relatedMemoryIds } = draft;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -97,7 +113,53 @@ function DraftEditor({ draftKey, photos, stages, memories, museumId, storyHint }
     }
   }
 
-  if (photos.length === 0) {
+  async function persistDraft(remove = false) {
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const id = await requestJson(
+        memoryMuseumUrl("/api/memory-drafts", museumId),
+        {
+          method: remove ? "DELETE" : "POST",
+          headers: { "Content-Type": "application/json", "X-Expected-Author": authorId },
+          body: JSON.stringify(
+            remove ? ref : { ...draft, ...ref, photoIds: photos.map((photo) => photo.id) },
+          ),
+        },
+        (payload) => {
+          if (remove) return null;
+          if (
+            !payload ||
+            typeof payload !== "object" ||
+            !("id" in payload) ||
+            typeof payload.id !== "string"
+          )
+            throw new Error();
+          return payload.id;
+        },
+      );
+      clearDraft();
+      window.location.replace(
+        memoryMuseumUrl(id ? `/memories/new?draft=${encodeURIComponent(id)}` : "/", museumId),
+      );
+    } catch (err) {
+      setSaving(false);
+      setError(draftError(err, "草稿操作失败，请稍后重试。"));
+    }
+  }
+
+  function draftError(err: unknown, fallback: string) {
+    if (err instanceof ClientApiError && err.code === "ACCOUNT_CHANGED")
+      return "当前登录账号已切换。请先复制文字，切回原账号后再保存。";
+    if (err instanceof ClientApiError && err.code === "DRAFT_CONFLICT")
+      return "草稿已在别处更新或删除。你的输入仍在，请先复制文字，再从首页打开最新草稿。";
+    if (err instanceof ClientApiError && err.code === "DRAFT_LIMIT")
+      return "这个博物馆里已有 20 份私人草稿。请先完成或删除一份。";
+    return fallback;
+  }
+
+  if (photos.length === 0 && !saved) {
     return (
       <div className="empty-state">
         <p>{copy.editor.noPhotos}</p>
@@ -118,18 +180,23 @@ function DraftEditor({ draftKey, photos, stages, memories, museumId, storyHint }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving || missingPhotos) return;
     setSaving(true);
     setError("");
     try {
-      const result = await createMemory({
-        ...draft,
-        photoIds: photos.map((photo) => photo.id),
-      });
+      const result = await createMemory(
+        {
+          ...draft,
+          ...ref,
+          photoIds: photos.map((photo) => photo.id),
+        },
+        authorId,
+      );
       clearDraft();
       router.push(memoryMuseumUrl(`/memories/${result.id}`, museumId));
       router.refresh();
-    } catch {
-      setError(copy.editor.saveFailed);
+    } catch (err) {
+      setError(draftError(err, copy.editor.saveFailed));
       setSaving(false);
     }
   }
@@ -185,7 +252,12 @@ function DraftEditor({ draftKey, photos, stages, memories, museumId, storyHint }
           onChange={(event) => update({ story: event.target.value })}
         />
       </label>
-      {notice && (
+      {missingPhotos && (
+        <p role="alert" className="form-error">
+          草稿中的照片已被移除。请恢复照片后重新打开，或复制文字后重新选图。
+        </p>
+      )}
+      {(notice || saved) && (
         <div className="draft-notice">
           <small role="status">{notice}</small>
           <button
@@ -193,10 +265,13 @@ function DraftEditor({ draftKey, photos, stages, memories, museumId, storyHint }
             className="text-button"
             disabled={saving}
             onClick={() => {
-              if (window.confirm(copy.editor.discardConfirm)) clearDraft();
+              if (saved) {
+                if (window.confirm("删除账号中的这份私人草稿和当前修改？照片将保留。"))
+                  void persistDraft(true);
+              } else if (window.confirm(copy.editor.discardConfirm)) clearDraft();
             }}
           >
-            {copy.editor.discardDraft}
+            {saved ? "删除私人草稿" : copy.editor.discardDraft}
           </button>
         </div>
       )}
@@ -249,9 +324,20 @@ function DraftEditor({ draftKey, photos, stages, memories, museumId, storyHint }
           {error}
         </p>
       ) : null}
-      <button className="button-primary" type="submit" disabled={saving}>
-        {saving ? copy.editor.saving : copy.editor.save}
-      </button>
+      <div className="draft-notice">
+        <button className="button-primary" type="submit" disabled={saving || missingPhotos}>
+          {saving ? copy.editor.saving : copy.editor.save}
+        </button>
+        <button
+          type="button"
+          className="button-secondary"
+          disabled={saving || missingPhotos || !(draft.title.trim() || draft.story.trim())}
+          onClick={() => void persistDraft()}
+        >
+          {saved ? "更新私人草稿" : "保存私人草稿"}
+        </button>
+        <small>私人草稿只同步给自己，照片仍沿用馆内权限。保存 Memory 后，本馆成员可见。</small>
+      </div>
     </form>
   );
 }

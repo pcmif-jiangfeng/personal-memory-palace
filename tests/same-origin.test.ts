@@ -260,6 +260,7 @@ test("every mutation route applies same-origin checks before authorization", () 
     const ownerCheck = source.indexOf("await isOwner()", originCheck);
     if (
       path.relative(apiDirectory, file).startsWith(`memories${path.sep}`) ||
+      file.endsWith(path.join("memory-drafts", "route.ts")) ||
       path.relative(apiDirectory, file).startsWith(`stages${path.sep}`) ||
       path.relative(apiDirectory, file).startsWith(`photos${path.sep}`) ||
       path.relative(apiDirectory, file).startsWith(`later-notes${path.sep}`) ||

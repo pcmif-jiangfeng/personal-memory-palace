@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS museum_permanent_deletion_jobs (
 
 // Children precede parents; Users, their sessions and email tokens are not Museum-owned.
 export const museumOwnedDeletionTables = [
+  "memory_drafts",
   "museum_support_access",
   "museum_notifications",
   "owner_transfer_requests",

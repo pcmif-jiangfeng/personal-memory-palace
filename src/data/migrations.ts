@@ -516,6 +516,23 @@ const migrations: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 39,
+    migrate(database) {
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS memory_drafts (
+          id TEXT PRIMARY KEY,
+          museum_id TEXT NOT NULL REFERENCES museums(id) ON DELETE CASCADE,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          content TEXT NOT NULL,
+          version INTEGER NOT NULL DEFAULT 1,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS memory_drafts_by_author
+          ON memory_drafts(museum_id, user_id, updated_at DESC);
+      `);
+    },
+  },
 ];
 
 export function runDatabaseMigrations(database: DatabaseSync): void {
