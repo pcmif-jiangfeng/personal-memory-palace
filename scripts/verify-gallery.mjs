@@ -71,6 +71,23 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     console.log("Mobile gallery", stats);
     assert.equal(stats.overflow, false);
     assert.equal(stats.cards, 24);
+    const feedback = page.locator(".site-share-feedback");
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} } });
+    });
+    await page.locator(".site-share-button").tap();
+    await feedback.getByText(/参观链接已复制/).waitFor();
+    assert.equal(await feedback.locator("input,button").count(), 0);
+    await feedback.waitFor({ state: "detached", timeout: 5000 });
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async () => {
+        throw new Error("permission denied");
+      };
+    });
+    await page.locator(".site-share-button").tap();
+    assert.equal(await feedback.locator("input").inputValue(), origin + url);
+    await feedback.getByText("收起").tap();
+    await feedback.waitFor({ state: "detached" });
     const checkGuestMusic = await followMusic(page);
     const visitorHall = origin + url + "/hall";
     await page.getByRole("link", { name: "漫游大厅" }).tap();

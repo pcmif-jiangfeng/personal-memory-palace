@@ -1,3 +1,4 @@
+import { MuseumShareSettings } from "@/components/museum-share-button";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { MuseumProfileForm } from "@/components/museum-profile-form";
@@ -81,6 +82,15 @@ export default async function AccountPage({
         </Link>
         {access.role === "owner" ? (
           <>
+            <MuseumShareSettings
+              key={museum.id}
+              museumId={museum.id}
+              enabled={Boolean(
+                getDatabase()
+                  .prepare("SELECT visit_token IS NOT NULL AS enabled FROM museums WHERE id=?")
+                  .get(museum.id)?.enabled,
+              )}
+            />
             <MuseumProfileForm
               key={`profile-${museum.id}`}
               museumId={museum.id}
