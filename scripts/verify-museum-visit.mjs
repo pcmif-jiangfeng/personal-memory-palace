@@ -153,13 +153,19 @@ try {
   assert.ok(hallHtml.includes("a-private-story"));
   assert.ok(!hallHtml.includes("b-private-story"));
   const chapterUrl = hall + "&chapter=";
-  for (const id of ["b-stage", "", "a-stage&chapter=b-stage"]) {
+  for (const id of [
+    "b-stage",
+    "",
+    "a-stage&chapter=b-stage",
+    "a-stage&room=0",
+    "a-stage&room=1&room=2",
+  ]) {
     assert.equal((await get(chapterUrl + id, cookies[2])).status, 404);
   }
   db.prepare(
     "INSERT INTO stages (id,museum_id,title,created_at,updated_at) VALUES ('empty',?,'Empty','now','now')",
   ).run(museumId);
-  const emptyRoom = await get(chapterUrl + "empty", cookies[2]);
+  const emptyRoom = await get(chapterUrl + "empty&room=8", cookies[2]);
   assert.equal(emptyRoom.status, 200);
   assert.ok(!(await emptyRoom.text()).includes("a-private-story"));
   db.exec("UPDATE stages SET trashed_at='now' WHERE id='empty'");

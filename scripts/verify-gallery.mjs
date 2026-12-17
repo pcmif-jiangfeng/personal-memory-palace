@@ -125,6 +125,14 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     const prompt = page.locator(".story-photo");
     await page.goto(home, { waitUntil: "networkidle" });
     assert.equal(await prompt.count(), 0);
+    // A dated pair, undated memories and a second catalogue page.
+    db.exec(
+      "UPDATE memories SET event_date='2001-04-01' WHERE id='a-memory'; UPDATE memories SET event_date='2005-04-01' WHERE id='bench-7'",
+    );
+    for (let i = 0; i < 4; i++)
+      db.prepare(
+        "INSERT INTO stages(id,museum_id,title,created_at,updated_at) VALUES(?,?,?,'then','then')",
+      ).run("extra-" + i, museumId, "Extra " + i);
     await page.getByRole("link", { name: "漫游大厅" }).tap();
     await page.waitForURL(origin + "/hall?museumId=" + museumId);
     const interaction = page.locator(".hall-interact");
@@ -146,17 +154,52 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     assert.match(await interaction.innerText(), /相框 01/);
     await page.getByRole("button", { name: /导览/ }).tap();
     await panel.getByText("人生章节", { exact: false }).tap();
+    await panel.getByRole("button", { name: /下一页/ }).tap();
+    assert.equal(await panel.locator(".hall-row").count(), 1);
+    await panel.getByRole("searchbox").fill("a-stage");
     await panel.getByRole("link", { name: /走进「a-stage-title」/ }).tap();
     await page.waitForURL(origin + "/hall?museumId=" + museumId + "&chapter=a-stage");
     assert.equal(await page.locator(".hall-title h1").innerText(), "a-stage-title");
     await page.getByRole("button", { name: /导览/ }).tap();
     await panel.getByText(/窗边相框 01/).tap();
+    assert.equal(await panel.locator("time").innerText(), "2001-04-01");
     await panel.getByRole("link", { name: /阅读完整记忆/ }).tap();
     await page.waitForURL(origin + "/memories/a-memory?museumId=" + museumId);
     await page.goBack();
     await interaction.filter({ hasText: "窗边相框 01" }).waitFor({ timeout: 5000 });
     assert.equal(await panel.count(), 0);
+    const roomLabel = page.locator(".hall-title small");
+    assert.equal(await roomLabel.innerText(), "第 1 / 30 展室");
+    const visit = async (name) => {
+      await page.getByRole("button", { name: /导览/ }).tap();
+      await panel.getByText(name).tap();
+    };
+    await visit(/下一展室/);
+    await interaction.filter({ hasText: "上一展室" }).waitFor({ timeout: 10000 });
+    assert.equal(await roomLabel.innerText(), "第 2 / 30 展室");
+    await interaction.tap();
+    await interaction.filter({ hasText: "下一展室" }).waitFor({ timeout: 6000 });
+    await visit(/章节相册/);
+    const rows = panel.locator(".hall-pages .hall-row");
+    await rows.first().waitFor({ timeout: 8000 });
+    assert.match(await rows.nth(0).innerText(), /a-memory-title/);
+    assert.match(await rows.nth(1).innerText(), /Trip 7/);
+    await panel.getByRole("searchbox").fill("Trip 99");
+    await rows.first().tap();
+    await interaction.filter({ hasText: "画架 120" }).waitFor({ timeout: 6000 });
+    assert.equal(await roomLabel.innerText(), "第 30 / 30 展室");
+    await interaction.tap();
+    assert.equal(await panel.locator("h3").innerText(), "Trip 99");
+    await page.keyboard.press("Escape");
     await page.getByRole("link", { name: /中央大厅/ }).tap();
+    await interaction.filter({ hasText: "人生章节" }).tap();
+    await panel.getByRole("link", { name: /续逛第 30 室/ }).tap();
+    await interaction.filter({ hasText: "画架 120" }).waitFor({ timeout: 6000 });
+    assert.equal(await roomLabel.innerText(), "第 30 / 30 展室");
+    await page.getByRole("link", { name: /中央大厅/ }).tap();
+    db.exec(
+      "DELETE FROM stages WHERE id LIKE 'extra-%'; UPDATE memories SET event_date=NULL WHERE id IN ('a-memory','bench-7')",
+    );
     await interaction.filter({ hasText: "人生章节" }).waitFor({ timeout: 5000 });
     await page.getByRole("link", { name: /网页模式/ }).tap();
     await page.waitForURL(home, { waitUntil: "load" });

@@ -12,6 +12,14 @@ const directions: Record<string, number[]> = {
   ArrowRight: [1, 0],
 };
 
+export function savePosition(key: string, { x, y, direction }: Point & { direction: number }) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ x, y, direction }));
+  } catch {
+    // Walking and interacting still work without browser storage.
+  }
+}
+
 export function walk(
   canvas: HTMLCanvasElement,
   floor: Floor,
@@ -39,12 +47,7 @@ export function walk(
     // Storage may be disabled, or the saved position may be malformed.
   }
   function remember() {
-    const { x, y, direction } = walker;
-    try {
-      sessionStorage.setItem(positionKey, JSON.stringify({ x, y, direction }));
-    } catch {
-      // Walking and interacting still work without browser storage.
-    }
+    savePosition(positionKey, walker);
   }
   const keys = new Set<string>();
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");

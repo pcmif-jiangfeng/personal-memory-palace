@@ -209,6 +209,12 @@ body:has(.hall) .background-music-toggle span:last-child {
     serif;
   margin: 1rem 0;
 }
+.hall-dialog time {
+  display: block;
+  margin-top: -0.5rem;
+  font-size: 0.85rem;
+  color: #805133;
+}
 .hall-dialog p {
   line-height: 1.9;
   white-space: pre-wrap;
@@ -244,6 +250,97 @@ body:has(.hall) .background-music-toggle span:last-child {
   margin-top: 0.75rem;
   color: #ffedc5;
   background: #382432;
+}
+.hall-pages {
+  border-top: 2px solid #b7844b;
+  border-bottom: 2px solid #b7844b;
+  background: linear-gradient(90deg, #e7c48a26, transparent 14%, transparent 86%, #e7c48a26);
+}
+.hall-search,
+.hall-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem;
+}
+.hall-search {
+  border-bottom: 1px solid #ddbd8c;
+}
+.hall-search input,
+.hall-pager select {
+  font: inherit;
+  font-size: 0.9rem;
+  color: #4b2926;
+  background: #fffaf0;
+  border: 1px solid #bd9666;
+  border-radius: 4px;
+  padding: 0 0.55rem;
+  min-height: 44px;
+  min-width: 0;
+}
+.hall-search input {
+  flex: 1;
+  width: 100%;
+}
+.hall-pages .hall-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.65rem;
+  align-items: center;
+  padding: 0.6rem 0.5rem;
+  line-height: 1.4;
+  min-height: 56px;
+}
+.hall-pages .hall-row > span {
+  font:
+    italic 1.05rem Georgia,
+    serif;
+  color: #996338;
+}
+.hall-pages .hall-row strong {
+  min-width: 0;
+  font-size: 0.98rem;
+  font-weight: 500;
+  color: #422628;
+}
+.hall-pages small {
+  display: block;
+  white-space: nowrap;
+  font-size: 0.79rem;
+  font-weight: 400;
+  color: #805133;
+}
+.hall-pages .hall-row[aria-current] {
+  background: #efdfc4;
+}
+.hall-pager button {
+  color: #743721;
+  font-size: 0.9rem;
+  padding: 0 0.2rem;
+}
+.hall-pager button:disabled {
+  cursor: default;
+  opacity: 0.48;
+}
+.hall-pager button:enabled:hover {
+  text-decoration: underline;
+}
+@media (max-width: 430px) {
+  .hall-dialog {
+    padding: 0.75rem 0.9rem 1rem;
+  }
+  .hall-pager {
+    padding: 0.3rem 0;
+    gap: 0.25rem;
+  }
+  .hall-pages .hall-row {
+    gap: 0.4rem;
+    padding-inline: 0.25rem;
+  }
+  .hall-pages .hall-row strong {
+    font-size: 0.9rem;
+  }
 }
 .hall-photo {
   width: 100%;
@@ -286,7 +383,7 @@ body:has(.hall) .background-music-toggle span:last-child {
 }
 @media (max-height: 520px) {
   .hall-touch,
-  .hall-title small {
+  .hall-title small:not(.hall-room) {
     display: none;
   }
 }

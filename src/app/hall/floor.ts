@@ -24,6 +24,7 @@ const scenery: Scenery[] = [
 export type Exhibit = Point & { label: string; hit: Rect } & (
     | { kind: "clock" | "desk" | "music" | "chapters" | "collection" | "album" | "exit" }
     | { kind: "frame"; frame: number }
+    | { kind: "door"; delta: -1 | 1; arrival: Point }
   );
 const frames = [162, 215, 425, 478];
 export const atrium: Floor = {
@@ -48,6 +49,8 @@ export const atrium: Floor = {
   ],
 };
 
+const leftDoor = { x: 77, y: 168 };
+const rightDoor = { x: 563, y: 168 };
 export const gallery: Floor = {
   room: "gallery",
   objects: "album",
@@ -64,14 +67,31 @@ export const gallery: Floor = {
   ],
   exhibits: [
     { kind: "album", label: "章节相册", x: 320, y: 249, hit: [265, 106, 375, 222] },
-    { kind: "frame", frame: 0, label: "窗边相框 01", x: 160, y: 158, hit: [120, 50, 200, 122] },
-    { kind: "frame", frame: 1, label: "窗边相框 02", x: 480, y: 158, hit: [440, 50, 520, 122] },
-    { kind: "frame", frame: 2, label: "画架 03", x: 157, y: 273, hit: [114, 179, 200, 254] },
-    { kind: "frame", frame: 3, label: "画架 04", x: 483, y: 273, hit: [440, 179, 526, 254] },
-    { kind: "chapters", label: "切换章节", x: 563, y: 168, hit: [532, 49, 594, 150] },
-    { kind: "exit", label: "返回大厅", x: 77, y: 168, hit: [46, 49, 108, 150] },
+    { kind: "frame", frame: 0, label: "窗边相框", x: 160, y: 158, hit: [120, 50, 200, 122] },
+    { kind: "frame", frame: 1, label: "窗边相框", x: 480, y: 158, hit: [440, 50, 520, 122] },
+    { kind: "frame", frame: 2, label: "画架", x: 157, y: 273, hit: [114, 179, 200, 254] },
+    { kind: "frame", frame: 3, label: "画架", x: 483, y: 273, hit: [440, 179, 526, 254] },
+    { kind: "chapters", label: "切换章节", ...rightDoor, hit: [532, 49, 594, 150] },
+    { kind: "exit", label: "返回大厅", ...leftDoor, hit: [46, 49, 108, 150] },
   ],
 };
+
+export function roomFloor(room: number, rooms: number): Floor {
+  return {
+    ...gallery,
+    exhibits: gallery.exhibits.map((item): Exhibit => {
+      if (item.kind === "frame") {
+        const number = (room - 1) * gallery.prints.length + item.frame + 1;
+        return { ...item, label: item.label + " " + String(number).padStart(2, "0") };
+      }
+      if (item.kind === "exit" && room > 1)
+        return { ...item, kind: "door", delta: -1, arrival: rightDoor, label: "上一展室" };
+      if (item.kind === "chapters" && room < rooms)
+        return { ...item, kind: "door", delta: 1, arrival: leftDoor, label: "下一展室" };
+      return item;
+    }),
+  };
+}
 
 export function contains([left, top, right, bottom]: Rect, { x, y }: Point) {
   return x >= left && x <= right && y >= top && y <= bottom;

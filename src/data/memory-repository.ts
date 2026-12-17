@@ -554,6 +554,44 @@ export function listMemoryChoices(database: ReturnType<typeof getDatabase>, muse
     .map((row) => ({ id: readString(row, "id"), title: readString(row, "title") }));
 }
 
+// The album needs the whole timeline, but only the current room needs stories and covers.
+export function readChapterRoom(
+  database: ReturnType<typeof getDatabase>,
+  museumId: string,
+  chapterId: string,
+  requested: number,
+  capacity: number,
+) {
+  const entries = database
+    .prepare(
+      `SELECT id, title, event_date FROM memories
+       WHERE museum_id=? AND stage_id=? AND trashed_at IS NULL
+       ORDER BY event_date ASC NULLS LAST, created_at ASC, id ASC`,
+    )
+    .all(museumId, chapterId)
+    .map((row) => ({
+      id: readString(row, "id"),
+      title: readString(row, "title"),
+      date: readNullableString(row, "event_date"),
+    }));
+  const rooms = Math.max(1, Math.ceil(entries.length / capacity));
+  const room = Math.min(requested, rooms);
+  const visible = entries.slice((room - 1) * capacity, room * capacity);
+  const rows = visible.length
+    ? database
+        .prepare(
+          `${summarySql}
+           WHERE memories.museum_id=? AND memories.stage_id=? AND memories.trashed_at IS NULL
+             AND memories.id IN (${visible.map(() => "?").join(",")})
+           GROUP BY memories.id`,
+        )
+        .all(museumId, chapterId, ...visible.map(({ id }) => id))
+        .map((row) => mapMemory(readMemorySummaryRow(row)))
+    : [];
+  const memories = visible.flatMap(({ id }) => rows.filter((memory) => memory.id === id));
+  return { room, rooms, entries: entries.map(({ title, date }) => ({ title, date })), memories };
+}
+
 export function recallInMuseum(database: ReturnType<typeof getDatabase>, museumId: string) {
   const row = database
     .prepare(

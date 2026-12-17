@@ -1,21 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { recallMemory } from "@/client/memory-api";
 import { collectionUrl, exhibitionUrl } from "@/domain/gallery-links";
-import { atrium, gallery, type Exhibit } from "./floor";
-import { walk } from "./walk";
+import { atrium, gallery, roomFloor, type Point, type Exhibit } from "./floor";
+import { savePosition, walk } from "./walk";
+import { Album, Chapters, visitKey, chapterUrl, type Chapter, type Stage } from "./directory";
 
 type Memory = { id: string; title: string; story: string; photo?: string | null };
 type HallProps = {
-  positionKey: string;
-  chapter?: { id: string; title: string; description: string };
+  userId: string;
+  chapter?: Chapter;
   museumId: string;
   name: string;
   memories: Memory[];
-  stages: { id: string; title: string }[];
+  stages: Stage[];
 };
-type Panel = "guide" | Exhibit;
+type Panel = "guide" | "directory" | Exhibit;
+
+function roomKey(key: string, room: number) {
+  return room > 1 ? key + ":room:" + room : key;
+}
 
 function Clock({ museumId, memories }: Pick<HallProps, "museumId" | "memories">) {
   const [result, setResult] = useState<Memory | null | "error">();
@@ -43,11 +49,20 @@ function Clock({ museumId, memories }: Pick<HallProps, "museumId" | "memories">)
   );
 }
 
-function Reading({ memory, museumId }: { memory: Memory; museumId: string }) {
+function Reading({
+  memory,
+  museumId,
+  date,
+}: {
+  memory: Memory;
+  museumId: string;
+  date?: string | null;
+}) {
   return (
     <>
       {memory.photo && <img className="hall-photo" alt={memory.title} src={memory.photo} />}
       <h3>{memory.title}</h3>
+      {date && <time dateTime={date}>{date}</time>}
       <p>{memory.story.length > 160 ? memory.story.slice(0, 160) + "…" : memory.story}</p>
       <a className="hall-action" href={exhibitionUrl(museumId, memory.id)}>
         阅读完整记忆 →
@@ -56,7 +71,13 @@ function Reading({ memory, museumId }: { memory: Memory; museumId: string }) {
   );
 }
 
-function Contents({ chapter, item, museumId, memories, stages }: { item: Exhibit } & HallProps) {
+function Contents({
+  chapter,
+  item,
+  museumId,
+  memories,
+  onSelect,
+}: { item: Exhibit; onSelect: (index: number) => void } & HallProps) {
   const query = "?museumId=" + encodeURIComponent(museumId);
   const workspace = (
     <a className="hall-action" href={"/workspace" + query}>
@@ -97,47 +118,7 @@ function Contents({ chapter, item, museumId, memories, stages }: { item: Exhibit
         </a>
       );
     case "album":
-      return (
-        chapter && (
-          <>
-            <h3>{chapter.title}</h3>
-            <p>
-              {chapter.description ||
-                (memories.length
-                  ? "窗边的相框和两侧的画架，收藏着这段时光。"
-                  : "展厅已经准备好了，等你放进第一段记忆。")}
-            </p>
-            <a className="hall-action" href={"/stages/" + encodeURIComponent(chapter.id) + query}>
-              查看完整章节 →
-            </a>
-          </>
-        )
-      );
-    case "chapters":
-      return (
-        <>
-          {stages.length ? (
-            stages.map((stage) =>
-              stage.id === chapter?.id ? (
-                <p key={stage.id}>{stage.title} · 正在参观</p>
-              ) : (
-                <a
-                  className="hall-row"
-                  key={stage.id}
-                  href={"/hall" + query + "&chapter=" + encodeURIComponent(stage.id)}
-                >
-                  走进「{stage.title}」 →
-                </a>
-              ),
-            )
-          ) : (
-            <p>这里还没有章节。为一段时光起个名字吧。</p>
-          )}
-          <a className="hall-action" href={"/stages" + query}>
-            管理人生章节 →
-          </a>
-        </>
-      );
+      return chapter && <Album chapter={chapter} museumId={museumId} onSelect={onSelect} />;
     case "collection":
       return (
         <>
@@ -161,8 +142,9 @@ function Contents({ chapter, item, museumId, memories, stages }: { item: Exhibit
       );
     case "frame": {
       const memory = memories[item.frame];
+      const date = chapter?.entries[(chapter.room - 1) * gallery.prints.length + item.frame]?.date;
       return memory ? (
-        <Reading museumId={museumId} memory={memory} />
+        <Reading museumId={museumId} memory={memory} date={date} />
       ) : (
         <>
           <p>
@@ -178,8 +160,25 @@ function Contents({ chapter, item, museumId, memories, stages }: { item: Exhibit
 }
 
 export function Hall(props: HallProps) {
-  const { positionKey, museumId, name, memories, chapter } = props;
-  const floor = chapter ? gallery : atrium;
+  const { userId, museumId, name, memories, chapter } = props;
+  const key = visitKey(userId, museumId, chapter?.id);
+  const room = chapter?.room ?? 1;
+  const rooms = chapter?.rooms ?? 1;
+  const floor = useMemo(() => (chapter ? roomFloor(room, rooms) : atrium), [chapter, room, rooms]);
+  const router = useRouter();
+  const [moving, startTransition] = useTransition();
+  const enter = useCallback(
+    (to: number, target: Point, direction: number) => {
+      if (!chapter) return;
+      savePosition(roomKey(key, to), {
+        x: target.x,
+        y: target.y,
+        direction,
+      });
+      startTransition(() => router.push(chapterUrl(museumId, chapter.id, to)));
+    },
+    [chapter, key, museumId, router],
+  );
   const title = chapter?.title ?? "中央大厅";
   const canvas = useRef<HTMLCanvasElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -187,18 +186,47 @@ export function Hall(props: HallProps) {
   const game = useRef<ReturnType<typeof walk> | null>(null);
   const [near, setNear] = useState<Exhibit>();
   const [panel, setPanel] = useState<Panel | null>(null);
+  function visit(item: Exhibit) {
+    pending.current = item;
+    dialog.current?.close();
+  }
+  function selectEntry(index: number) {
+    const to = Math.floor(index / gallery.prints.length) + 1;
+    const target = floor.exhibits.find(
+      (item) => item.kind === "frame" && item.frame === index % gallery.prints.length,
+    );
+    if (!target) return;
+    if (to === room) visit(target);
+    else enter(to, target, 1);
+  }
   useEffect(() => {
+    function markRoom() {
+      if (!chapter) return;
+      try {
+        sessionStorage.setItem(key + ":room", String(room));
+      } catch {
+        // The directory still opens at room one when storage is blocked.
+      }
+    }
+    markRoom();
     const engine = walk(
       canvas.current!,
       floor,
-      positionKey,
+      roomKey(key, room),
       memories.map((m) => m.photo ?? null),
       setNear,
-      setPanel,
+      (item) => {
+        if (item.kind === "door") {
+          enter(room + item.delta, item.arrival, 0);
+        } else setPanel(item.kind === "chapters" ? "directory" : item);
+      },
     );
     game.current = engine;
     const resume = (event: PageTransitionEvent) => {
-      if (event.persisted) dialog.current?.close();
+      if (event.persisted) {
+        markRoom();
+        dialog.current?.close();
+      }
     };
     window.addEventListener("pageshow", resume);
     return () => {
@@ -206,11 +234,15 @@ export function Hall(props: HallProps) {
       engine.destroy();
       game.current = null;
     };
-  }, [floor, memories, positionKey]);
+  }, [floor, memories, key, chapter, room, enter]);
   useEffect(() => {
-    game.current?.pause(Boolean(panel));
+    game.current?.pause(Boolean(panel) || moving);
     if (panel) dialog.current?.showModal();
-  }, [panel]);
+  }, [panel, moving]);
+  const guideTitle = chapter ? "展厅导览" : "大厅导览";
+  const panelTitle =
+    panel === "guide" ? guideTitle : panel === "directory" ? "章节导览册" : panel?.label;
+  const roomLabel = chapter ? "第 " + room + " / " + rooms + " 展室" : name;
   return (
     <section className="hall" aria-label={title}>
       <canvas
@@ -222,9 +254,8 @@ export function Hall(props: HallProps) {
           <span aria-hidden="true">✦</span>
           <div>
             <h1 title={title}>{title}</h1>
-            <small>
-              {chapter ? "人生章节 · " : ""}
-              {name}
+            <small aria-live="polite" className={chapter ? "hall-room" : undefined}>
+              {moving ? "正在进入展室…" : roomLabel}
             </small>
           </div>
         </div>
@@ -269,9 +300,7 @@ export function Hall(props: HallProps) {
         }}
       >
         <div className="hall-dialog-title">
-          <h2 id="hall-panel-title">
-            {panel === "guide" ? (chapter ? "展厅导览" : "大厅导览") : panel?.label}
-          </h2>
+          <h2 id="hall-panel-title">{panelTitle}</h2>
           <button aria-label="关闭" type="button" onClick={() => dialog.current?.close()}>
             ×
           </button>
@@ -282,26 +311,32 @@ export function Hall(props: HallProps) {
               点击地面或拖动行走，也可以用方向键或 WASD 移动。靠近金色光点后按
               E，或直接选择下方目的地。
             </p>
-            {floor.exhibits.map((item) => (
-              <button
-                className="hall-row"
-                type="button"
-                key={item.label}
-                onClick={() => {
-                  pending.current = item;
-                  dialog.current?.close();
-                }}
-              >
-                {item.label}
-                {item.kind === "frame" && memories[item.frame]
-                  ? " · " + memories[item.frame].title
-                  : ""}{" "}
-                →
+            {chapter && (
+              <button type="button" className="hall-row" onClick={() => setPanel("directory")}>
+                章节导览册 · 切换章节 →
               </button>
-            ))}
+            )}
+            {floor.exhibits
+              .filter((item) => !chapter || item.kind !== "chapters")
+              .map((item) => (
+                <button
+                  className="hall-row"
+                  type="button"
+                  key={item.label}
+                  onClick={() => visit(item)}
+                >
+                  {item.label}
+                  {item.kind === "frame" && memories[item.frame]
+                    ? " · " + memories[item.frame].title
+                    : ""}{" "}
+                  →
+                </button>
+              ))}
           </>
+        ) : panel === "directory" ? (
+          <Chapters {...props} />
         ) : (
-          panel && <Contents item={panel} {...props} />
+          panel && <Contents item={panel} {...props} onSelect={selectEntry} />
         )}
       </dialog>
     </section>
