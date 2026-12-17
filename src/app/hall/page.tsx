@@ -9,7 +9,6 @@ import {
 } from "@/data/memory-repository";
 import { memoryPageScope } from "@/memory-page-scope";
 import { imageStorage } from "@/storage/local-image-storage";
-import { imageVariantUrl } from "@/components/image-variant-url";
 import { atrium, gallery, unfiledId } from "./floor";
 import { Hall } from "./hall";
 import "./hall.css";
@@ -78,7 +77,7 @@ export default async function HallPage({
     id,
     title,
     story: story.slice(0, 240),
-    photo: coverKey ? imageVariantUrl(imageStorage.resolve(coverKey).publicPath, "preview") : null,
+    photo: coverKey ? imageStorage.resolve(coverKey).publicPath : null,
   }));
   return (
     <Hall

@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
+import { imageVariantUrl } from "@/components/image-variant-url";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { recallMemory } from "@/client/memory-api";
 import { collectionUrl, exhibitionUrl, hallUrl } from "@/domain/gallery-links";
 import { atrium, gallery, roomFloor, unfiledId, type Point, type Exhibit } from "./floor";
+import { warmGallery } from "./paint";
 import { savePosition, walk } from "./walk";
 import { Album, Chapters, visitKey, type Chapter, type Stage } from "./directory";
 
@@ -60,7 +63,13 @@ function Reading({
 }) {
   return (
     <>
-      {memory.photo && <img className="hall-photo" alt={memory.title} src={memory.photo} />}
+      {memory.photo && (
+        <img
+          className="hall-photo"
+          alt={memory.title}
+          src={imageVariantUrl(memory.photo, "preview")}
+        />
+      )}
       <h3>{memory.title}</h3>
       {date && <time dateTime={date}>{date}</time>}
       <p>{memory.story.length > 160 ? memory.story.slice(0, 160) + "…" : memory.story}</p>
@@ -77,7 +86,8 @@ function Contents({
   museumId,
   memories,
   onSelect,
-}: { item: Exhibit; onSelect: (index: number) => void } & HallProps) {
+  onClose,
+}: { item: Exhibit; onSelect: (index: number) => void; onClose: () => void } & HallProps) {
   const query = "?museumId=" + encodeURIComponent(museumId);
   const workspace = (
     <a className="hall-action" href={"/workspace" + query}>
@@ -102,9 +112,9 @@ function Contents({
           <button
             type="button"
             className="hall-action"
-            onClick={(e) => {
+            onClick={() => {
               document.querySelector<HTMLButtonElement>(".background-music-toggle")?.click();
-              e.currentTarget.closest("dialog")?.close();
+              onClose();
             }}
           >
             播放 / 暂停音乐
@@ -113,9 +123,9 @@ function Contents({
       );
     case "exit":
       return (
-        <a className="hall-action" href={"/hall" + query}>
+        <Link prefetch={false} className="hall-action" href={"/hall" + query}>
           回到中央大厅 →
-        </a>
+        </Link>
       );
     case "album":
       return chapter && <Album chapter={chapter} museumId={museumId} onSelect={onSelect} />;
@@ -184,13 +194,19 @@ export function Hall(props: HallProps) {
   const title = chapter?.title ?? "中央大厅";
   const canvas = useRef<HTMLCanvasElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const pending = useRef<Exhibit | null>(null);
+  const [scene, setScene] = useState<"loading" | "ready" | "error">("loading");
   const game = useRef<ReturnType<typeof walk> | null>(null);
   const [near, setNear] = useState<Exhibit>();
   const [panel, setPanel] = useState<Panel | null>(null);
-  function visit(item: Exhibit) {
-    pending.current = item;
+  // The native close event arrives on a later frame. Release input before the next keydown.
+  function closePanel() {
     dialog.current?.close();
+    game.current?.pause(moving);
+    setPanel(null);
+  }
+  function visit(item: Exhibit) {
+    if (moving) return;
+    game.current?.jump(item);
   }
   function selectEntry(index: number) {
     const to = Math.floor(index / gallery.prints.length) + 1;
@@ -215,13 +231,14 @@ export function Hall(props: HallProps) {
       canvas.current!,
       floor,
       roomKey(key, room),
-      memories.map((m) => m.photo ?? null),
+      memories.map((m) => (m.photo ? imageVariantUrl(m.photo) : null)),
       setNear,
       (item) => {
         if (item.kind === "door") {
           enter(room + item.delta, item.arrival, 0);
         } else setPanel(item.kind === "chapters" ? "directory" : item);
       },
+      setScene,
     );
     game.current = engine;
     const resume = (event: PageTransitionEvent) => {
@@ -239,8 +256,14 @@ export function Hall(props: HallProps) {
   }, [floor, memories, key, chapter, room, enter]);
   useEffect(() => {
     game.current?.pause(Boolean(panel) || moving);
-    if (panel) dialog.current?.showModal();
-  }, [panel, moving]);
+    if (panel === "directory" && !chapter && props.stages.length) warmGallery();
+    const modal = dialog.current;
+    if (panel && modal) {
+      if (!modal.open) modal.showModal();
+      modal.scrollTop = 0;
+      modal.querySelector("button")?.focus({ preventScroll: true });
+    }
+  }, [panel, moving, chapter, props.stages.length]);
   const guideTitle = chapter ? "展厅导览" : "大厅导览";
   const panelTitle =
     panel === "guide" ? guideTitle : panel === "directory" ? "章节导览册" : panel?.label;
@@ -251,6 +274,19 @@ export function Hall(props: HallProps) {
         ref={canvas}
         aria-label={title + "。用方向键或 WASD 行走，靠近展品按 E 互动。也可以在导览中选择目的地。"}
       />
+      {scene === "loading" && (
+        <div className="hall-loading" role="status">
+          正在点亮展厅…
+        </div>
+      )}
+      {scene === "error" && (
+        <div className="hall-loading" role="alert">
+          展厅布景加载失败
+          <button type="button" onClick={() => window.location.reload()}>
+            重新加载
+          </button>
+        </div>
+      )}
       <header className="hall-header">
         <div className="hall-title">
           <span aria-hidden="true">✦</span>
@@ -262,13 +298,15 @@ export function Hall(props: HallProps) {
           </div>
         </div>
         {chapter ? (
-          <a href={"/hall?museumId=" + encodeURIComponent(museumId)}>← 中央大厅</a>
+          <Link prefetch={false} href={hallUrl(museumId)}>
+            ← 中央大厅
+          </Link>
         ) : (
           <a href={"/?museumId=" + encodeURIComponent(museumId)}>← 网页模式</a>
         )}
       </header>
       <div className="hall-controls">
-        <button type="button" onClick={() => setPanel("guide")}>
+        <button type="button" disabled={moving} onClick={() => setPanel("guide")}>
           ☷　导览
         </button>
         <span className="hall-keys">
@@ -279,6 +317,7 @@ export function Hall(props: HallProps) {
           {near && (
             <button
               className="hall-interact"
+              disabled={moving}
               type="button"
               onClick={() => game.current?.visit(near)}
             >
@@ -292,26 +331,25 @@ export function Hall(props: HallProps) {
         ref={dialog}
         className="hall-dialog"
         aria-labelledby="hall-panel-title"
-        onClose={() => {
-          setPanel(null);
-          if (pending.current) {
-            game.current?.pause(false);
-            game.current?.visit(pending.current);
-            pending.current = null;
-          }
+        onCancel={(event) => {
+          event.preventDefault();
+          closePanel();
+        }}
+        onClose={(event) => {
+          if (!event.currentTarget.open) setPanel(null);
         }}
       >
         <div className="hall-dialog-title">
           <h2 id="hall-panel-title">{panelTitle}</h2>
-          <button aria-label="关闭" type="button" onClick={() => dialog.current?.close()}>
+          <button aria-label="关闭" type="button" onClick={closePanel}>
             ×
           </button>
         </div>
         {panel === "guide" ? (
           <>
             <p>
-              点击地面或拖动行走，也可以用方向键或 WASD 移动。靠近金色光点后按
-              E，或直接选择下方目的地。
+              选择下方目的地即可直达。想慢慢逛，可以点击展品让小人走过去，也可以拖动或用方向键、WASD
+              自由行走。
             </p>
             {chapter && (
               <button type="button" className="hall-row" onClick={() => setPanel("directory")}>
@@ -338,7 +376,7 @@ export function Hall(props: HallProps) {
         ) : panel === "directory" ? (
           <Chapters {...props} />
         ) : (
-          panel && <Contents item={panel} {...props} onSelect={selectEntry} />
+          panel && <Contents item={panel} {...props} onSelect={selectEntry} onClose={closePanel} />
         )}
       </dialog>
     </section>

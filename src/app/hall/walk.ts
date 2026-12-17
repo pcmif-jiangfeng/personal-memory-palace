@@ -27,8 +27,9 @@ export function walk(
   covers: (string | null)[],
   onNear: (item?: Exhibit) => void,
   onUse: (item: Exhibit) => void,
+  onScene: (status: "ready" | "error") => void,
 ) {
-  const { paint, camera, dispose } = createPainter(canvas, floor, covers);
+  const { paint, camera, needsPaint, dispose } = createPainter(canvas, floor, covers, onScene);
   const walker: Walker = { x: 320, y: 268, direction: 0, step: 0 };
   try {
     const saved = JSON.parse(sessionStorage.getItem(positionKey) ?? "null");
@@ -60,13 +61,17 @@ export function walk(
     paused = false;
   let turning: Exhibit | undefined;
 
-  function stop() {
+  // Losing focus releases held controls but should not cancel a chosen destination.
+  function releaseControls() {
     keys.clear();
-    path = [];
-    destination = undefined;
     pointer = null;
     stick = null;
     hover = undefined;
+  }
+  function stop() {
+    releaseControls();
+    path = [];
+    destination = undefined;
   }
   function interact(item: Exhibit) {
     stop();
@@ -146,7 +151,7 @@ export function walk(
   }
   function advance(dt: number) {
     const start = { x: walker.x, y: walker.y };
-    const speed = dt * 99;
+    const speed = dt * (path.length ? 164 : 122);
     if (path.length) {
       const point = path[0];
       const dx = point.x - walker.x,
@@ -194,19 +199,11 @@ export function walk(
     } else walker.step = 0;
   }
   let last = 0,
+    lastPaint = 0,
+    nextMotionFrame = 0,
     frame = 0;
-  function tick(now: number) {
-    frame = requestAnimationFrame(tick);
-    if (paused || now - last < 1000 / 65) return;
-    const dt = Math.min(0.045, (now - last) / 1000);
-    last = now;
-    if (turning) {
-      turn = Math.min(1, turn + dt / 0.76);
-      if (turn === 1) {
-        onUse(turning);
-        turning = undefined;
-      }
-    } else advance(dt);
+  function draw(now: number) {
+    lastPaint = now;
     const next = nearest(floor, walker);
     if (next !== near) {
       near = next;
@@ -221,25 +218,66 @@ export function walk(
       stick,
     );
   }
+  function tick(now: number) {
+    frame = requestAnimationFrame(tick);
+    if (document.hidden || paused) {
+      last = now;
+      if (!document.hidden && needsPaint()) draw(now);
+      return;
+    }
+    const active = turning || keys.size || stick || path.length || walker.step;
+    if (!active) {
+      last = now;
+      if (!needsPaint() && now - lastPaint < 80) return;
+    } else {
+      // Keep the next deadline on the 60 Hz timeline instead of rounding every frame
+      // to a whole display refresh (which would drop 144 Hz displays to 48 fps).
+      if (now + 0.8 < nextMotionFrame) return;
+      if (now - nextMotionFrame > 1000 / 60) nextMotionFrame = now;
+      nextMotionFrame += 1000 / 60;
+    }
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (turning) {
+      turn = Math.min(1, turn + dt / 0.76);
+      if (turn === 1) {
+        onUse(turning);
+        turning = undefined;
+      }
+    } else advance(dt);
+    draw(now);
+  }
   frame = requestAnimationFrame(tick);
   const events = new AbortController();
   const options = { signal: events.signal };
   window.addEventListener("keydown", keydown, options);
   window.addEventListener("keyup", keyup, options);
   window.addEventListener("pagehide", remember, options);
-  window.addEventListener("blur", stop, options);
+  window.addEventListener("blur", releaseControls, options);
   canvas.addEventListener("pointerdown", down, options);
   canvas.addEventListener("pointermove", move, options);
   canvas.addEventListener("pointerup", up, options);
-  canvas.addEventListener("pointercancel", stop, options);
+  canvas.addEventListener("pointercancel", releaseControls, options);
   return {
-    visit: (item: Exhibit) => go(item, item),
+    visit(item: Exhibit) {
+      if (!paused) go(item, item);
+    },
+    jump(item: Exhibit) {
+      stop();
+      walker.x = item.x;
+      walker.y = item.y;
+      walker.direction = 1;
+      walker.step = 0;
+      remember();
+      draw(performance.now());
+      onUse(item);
+    },
     pause(value: boolean) {
       paused = value;
       if (value) {
         turning = undefined;
         turn = 0;
-        stop();
+        releaseControls();
       }
     },
     destroy() {

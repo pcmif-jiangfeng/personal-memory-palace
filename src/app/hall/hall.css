@@ -35,6 +35,24 @@ body:has(.hall) .background-music-toggle span:last-child {
   background: radial-gradient(ellipse, #58322c, #17121d 75%);
   isolation: isolate;
 }
+.hall-loading {
+  position: absolute;
+  background: #271926f5;
+  border: 1px solid #bc905c;
+  color: #ffedc5;
+  padding: 0.9rem 1.35rem;
+  border-radius: 6px;
+  letter-spacing: 0.08em;
+}
+.hall-loading button {
+  display: block;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  margin: 0.75rem auto 0;
+  background: #ffe6a6;
+  color: #41222a;
+  border-radius: 4px;
+}
 .hall canvas {
   width: min(100vw, 210dvh);
   height: min(100dvh, 215vw);

@@ -1,13 +1,25 @@
-import type { Floor, Exhibit, Point } from "./floor";
+import { gallery, type Floor, type Exhibit, type Point } from "./floor";
 
 export type Walker = Point & { direction: number; step: number };
 export type Camera = Point & { width: number; height: number };
 const tau = 2 * Math.PI;
 
-function loadImage(src: string) {
-  const image = new Image();
-  image.src = src;
+// Only the five public sprites can be shared across rooms. Private prints stay in their painter.
+const sprites = new Map<string, HTMLImageElement>();
+function sprite(name: string) {
+  let image = sprites.get(name);
+  if (!image) {
+    image = new Image();
+    image.src = "/hall/" + name + ".png";
+    image.onerror = () => sprites.delete(name);
+    sprites.set(name, image);
+  }
   return image;
+}
+
+export function warmGallery() {
+  sprite(gallery.room);
+  sprite(gallery.objects);
 }
 
 function gear(c: CanvasRenderingContext2D, angle: number) {
@@ -57,15 +69,54 @@ function gear(c: CanvasRenderingContext2D, angle: number) {
   c.restore();
 }
 
-export function createPainter(canvas: HTMLCanvasElement, floor: Floor, covers: (string | null)[]) {
+export function createPainter(
+  canvas: HTMLCanvasElement,
+  floor: Floor,
+  covers: (string | null)[],
+  onScene: (status: "ready" | "error") => void,
+) {
   const c = canvas.getContext("2d", { alpha: false })!;
-  const [room, objects, sheet] = [floor.room, floor.objects, "walker"].map((name) =>
-    loadImage("/hall/" + name + ".png"),
+  const [room, objects, sheet] = [floor.room, floor.objects, "walker"].map(sprite);
+  let disposed = false;
+  let ready = false;
+  let dirty = true;
+  Promise.all([room, objects, sheet].map((image) => image.decode())).then(
+    () => {
+      if (disposed) return;
+      ready = true;
+      dirty = true;
+      onScene("ready");
+    },
+    () => {
+      if (!disposed) onScene("error");
+    },
   );
-  const prints = covers.map((src) => (src ? loadImage(src) : null));
+
+  const prints = covers.map((src, i) => {
+    if (!src) return null;
+    const img = new Image();
+    const [left, top, right, bottom] = floor.prints[i];
+    const tile = document.createElement("canvas");
+    tile.width = right - left;
+    tile.height = bottom - top;
+    img.onload = () => {
+      if (disposed) return;
+      const ctx = tile.getContext("2d")!;
+      const scale = Math.min(tile.width / img.naturalWidth, tile.height / img.naturalHeight);
+      const w = Math.max(1, Math.round(scale * img.naturalWidth));
+      const h = Math.max(1, Math.round(scale * img.naturalHeight));
+      ctx.fillStyle = "#f6e4bf";
+      ctx.fillRect(0, 0, tile.width, tile.height);
+      ctx.drawImage(img, Math.floor((tile.width - w) / 2), Math.floor((tile.height - h) / 2), w, h);
+      dirty = true;
+    };
+    img.src = src;
+    return tile;
+  });
   const camera: Camera = { x: 0, y: 0, width: 640, height: 384 };
 
   function resize() {
+    dirty = true;
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     camera.height = canvas.height = Math.round(Math.min(384, 576 / aspect));
     camera.width = canvas.width = Math.round(camera.height * aspect);
@@ -85,17 +136,10 @@ export function createPainter(canvas: HTMLCanvasElement, floor: Floor, covers: (
     c.drawImage(sheet, step * 32, direction * 40, 32, 40, x - 16, y - 39, 32, 40);
   }
   function print(i: number) {
-    const img = prints[i];
-    if (!img?.naturalWidth) return;
-    const [left, top, right, bottom] = floor.prints[i];
-    const width = right - left,
-      height = bottom - top;
-    c.fillStyle = "#f6e4bf";
-    c.fillRect(left, top, width, height);
-    const scale = Math.min(width / img.naturalWidth, height / img.naturalHeight);
-    const w = Math.max(1, Math.round(scale * img.naturalWidth)),
-      h = Math.max(1, Math.round(scale * img.naturalHeight));
-    c.drawImage(img, left + Math.floor((width - w) / 2), top + Math.floor((height - h) / 2), w, h);
+    const tile = prints[i];
+    if (!tile) return;
+    const [left, top] = floor.prints[i];
+    c.drawImage(tile, left, top);
   }
   function paint(
     walker: Walker,
@@ -105,7 +149,8 @@ export function createPainter(canvas: HTMLCanvasElement, floor: Floor, covers: (
     target: Point | undefined,
     stick: { start: Point; end: Point } | null,
   ) {
-    if (![room, objects, sheet].every((image) => image.naturalWidth)) return;
+    if (!ready) return;
+    dirty = false;
     const { width, height } = camera;
     camera.x = Math.round(Math.max(0, Math.min(640 - width, walker.x - width / 2)));
     camera.y = Math.round(Math.max(0, Math.min(384 - height, walker.y - height * 0.74)));
@@ -201,5 +246,13 @@ export function createPainter(canvas: HTMLCanvasElement, floor: Floor, covers: (
       }
     }
   }
-  return { camera, paint, dispose: () => observer.disconnect() };
+  return {
+    camera,
+    paint,
+    needsPaint: () => dirty && ready,
+    dispose: () => {
+      disposed = true;
+      observer.disconnect();
+    },
+  };
 }

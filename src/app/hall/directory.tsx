@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { collectionUrl, hallUrl } from "@/domain/gallery-links";
 import { gallery, unfiledId } from "./floor";
@@ -120,9 +121,14 @@ export function Chapters({
                 {content}
               </div>
             ) : (
-              <a className="hall-row" key={stage.id} href={hallUrl(museumId, stage.id, room)}>
+              <Link
+                prefetch={false}
+                className="hall-row"
+                key={stage.id}
+                href={hallUrl(museumId, stage.id, room)}
+              >
                 {content}
-              </a>
+              </Link>
             );
           }}
         />

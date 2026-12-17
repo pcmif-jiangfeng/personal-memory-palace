@@ -142,6 +142,41 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
       db.prepare(
         "INSERT INTO stages(id,museum_id,title,created_at,updated_at) VALUES(?,?,?,'then','then')",
       ).run("extra-" + i, museumId, "Extra " + i);
+    const hallUrl = origin + "/hall?museumId=" + museumId;
+    const walk = await browser.newPage({ viewport: { width: 1152, height: 768 }, hasTouch: true });
+    await walk.context().addCookies(await page.context().cookies());
+    const wallRequests = [];
+    walk.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname.startsWith("/media/")) wallRequests.push(url.searchParams.get("variant"));
+    });
+    await walk.goto(hallUrl, { waitUntil: "networkidle" });
+    await walk.locator(".hall-loading").waitFor({ state: "hidden" });
+    assert.ok(wallRequests.length && wallRequests.every((v) => v === "thumbnail"));
+    // The desk is left of the initial position, at (112, 211) in world coordinates.
+    await walk.locator(".hall canvas").tap({ position: { x: 160, y: 422 } });
+    await walk.locator(".hall-interact").waitFor({ state: "hidden", timeout: 3000 });
+    await walk.evaluate(() => {
+      window.dispatchEvent(new Event("blur"));
+      window.dispatchEvent(new Event("focus"));
+    });
+    await walk.getByRole("button", { name: /导览/ }).tap();
+    await walk.getByRole("button", { name: "关闭" }).tap();
+    await walk.locator("dialog[open] h2").filter({ hasText: "书桌" }).waitFor({ timeout: 4000 });
+    await walk.keyboard.press("Escape");
+    await walk.getByRole("button", { name: /导览/ }).tap();
+    await walk.getByRole("button", { name: /馆藏记忆/ }).tap();
+    await walk.locator("dialog[open] a.hall-row").first().waitFor({ timeout: 1000 });
+    await walk.keyboard.press("Escape");
+    assert.match(await walk.locator(".hall-interact").innerText(), /馆藏记忆/);
+    await walk.keyboard.down("ArrowLeft");
+    await walk
+      .locator(".hall-interact")
+      .filter({ hasText: "馆藏记忆" })
+      .waitFor({ state: "hidden", timeout: 1800 });
+    await walk.keyboard.up("ArrowLeft");
+    await walk.close();
+    console.log("PASS hall thumbnail requests, interrupted walk and direct guide arrival");
     await page.getByRole("link", { name: "漫游大厅" }).tap();
     await page.waitForURL(origin + "/hall?museumId=" + museumId);
     const interaction = page.locator(".hall-interact");
@@ -158,7 +193,9 @@ export async function verifyGallery({ db, directory, museumId, origin, url, key,
     await panel.getByText(/相框 01/).tap();
     await panel.locator(".hall-photo").waitFor({ timeout: 6000 });
     assert.equal(await panel.locator("h3").innerText(), "a-memory-title");
-    assert.ok((await panel.locator(".hall-photo").getAttribute("src")).includes(key));
+    const photoUrl = new URL(await panel.locator(".hall-photo").getAttribute("src"), origin);
+    assert.ok(photoUrl.pathname.includes(key));
+    assert.equal(photoUrl.searchParams.get("variant"), "preview");
     await panel.getByRole("button", { name: "关闭" }).tap();
     assert.match(await interaction.innerText(), /相框 01/);
     await page.getByRole("button", { name: /导览/ }).tap();
